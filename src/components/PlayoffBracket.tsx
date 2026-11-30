@@ -3,6 +3,8 @@ import { Trophy, Award, MapPin, CalendarDays, Pencil } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { PlayoffMatch, PlayoffRound, Championship } from '../types/database';
 import { TeamLogo } from './league/LeaguePlayoffs';
+import { MediaChip } from './media/MediaChip';
+import { useMediaPreview } from '../hooks/useMediaPreview';
 
 interface PlayoffBracketProps {
   championship: Championship;
@@ -101,6 +103,7 @@ const Leg = ({
 /** Cuadro de playoffs de una serie, con el mismo estilo que el cuadro de la liga. */
 export default function PlayoffBracket({ championship, onMatchClick }: PlayoffBracketProps) {
   const [matches, setMatches] = useState<PlayoffMatch[] | null>(null);
+  const media = useMediaPreview([], (matches ?? []).map((m) => m.id));
 
   useEffect(() => {
     let alive = true;
@@ -154,16 +157,25 @@ export default function PlayoffBracket({ championship, onMatchClick }: PlayoffBr
     const advanced = twoLegs && decider.status === 'finished' && decider.winner_id ? (decider.winner_id === decider.team1_id ? decider.team1 : decider.team2) : null;
     return (
       <div key={`${round}-${num}`} className="rounded-mg-md border border-mg-line bg-mg-surface overflow-hidden shadow-sm divide-y divide-mg-line">
-        {legs.map((m) => (
-          <Leg
-            key={m.id}
-            m={m}
-            label={m.leg ? (m.leg === 'first_leg' ? 'Ida' : 'Vuelta') : undefined}
-            showWinner={!twoLegs || m === decider}
-            placeholder={ph}
-            onClick={onMatchClick ? () => onMatchClick(m) : undefined}
-          />
-        ))}
+        {legs.map((m) => {
+          const legName = m.leg ? (m.leg === 'first_leg' ? 'Ida' : 'Vuelta') : undefined;
+          const pv = media.map[m.id];
+          const n1 = m.team1?.name?.trim() || ph[0];
+          const n2 = m.team2?.name?.trim() || ph[1];
+          return (
+            <div key={m.id} className="divide-y divide-mg-line">
+              <Leg m={m} label={legName} showWinner={!twoLegs || m === decider} placeholder={ph} onClick={onMatchClick ? () => onMatchClick(m) : undefined} />
+              {media.available && (m.status === 'finished' || !!pv) && (
+                <MediaChip
+                  playoffId={m.id}
+                  preview={pv}
+                  title={[ROUND_NAME[round], legName].filter(Boolean).join(' · ')}
+                  subtitle={m.status === 'finished' ? `${n1} ${m.team1_score} – ${m.team2_score} ${n2}` : `${n1} vs ${n2}`}
+                />
+              )}
+            </div>
+          );
+        })}
         {advanced?.name && (
           <p className="px-3 py-1.5 text-xs font-extrabold text-mg-pitch-deep bg-mg-pitch-tint">Avanza {advanced.name.trim()}</p>
         )}

@@ -24,6 +24,8 @@ import { ChampionshipChat } from '../components/ChampionshipChat';
 import { ChampionshipGallery } from '../components/ChampionshipGallery';
 import { LeagueBanner } from '../components/LeagueBanner';
 import { seriesLabel } from '../utils/leagueStandings';
+import { MediaChip } from '../components/media/MediaChip';
+import { useMediaPreview } from '../hooks/useMediaPreview';
 
 /** "feb – may 2026" a partir de fechas YYYY-MM-DD (sin correr el día por la zona horaria). */
 const fmtSeason = (start: string, end?: string | null) => {
@@ -69,6 +71,7 @@ export const ChampionshipDetail = () => {
   const leagueNotice = useLeagueNotice(league?.id);
   const [standings, setStandings] = useState<TeamStanding[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
+  const matchMedia = useMediaPreview(matches.map((m) => m.id), []);
   const [teams, setTeams] = useState<Team[]>([]);
   const [topScorers, setTopScorers] = useState<TopScorer[]>([]);
   const [sanctions, setSanctions] = useState<Sanction[]>([]);
@@ -967,6 +970,16 @@ export const ChampionshipDetail = () => {
                               Ver Detalles
                             </button>
                           )}
+                          {matchMedia.available && (['finished', 'completed'].includes(match.status) || !!matchMedia.map[match.id]) && (
+                            <MediaChip
+                              variant="button"
+                              matchId={match.id}
+                              preview={matchMedia.map[match.id]}
+                              title={`Fecha ${match.round}`}
+                              subtitle={['finished', 'completed'].includes(match.status) ? `${match.home_team?.name ?? ''} ${match.home_score ?? 0} – ${match.away_score ?? 0} ${match.away_team?.name ?? ''}` : `${match.home_team?.name ?? ''} vs ${match.away_team?.name ?? ''}`}
+                              className=""
+                            />
+                          )}
                           {isAdmin && (
                             <button
                               onClick={() => handleDeleteMatch(match.id)}
@@ -1080,6 +1093,16 @@ export const ChampionshipDetail = () => {
                               <Target className="h-3 w-3" />
                               Detalles
                             </button>
+                          )}
+                          {matchMedia.available && (['finished', 'completed'].includes(match.status) || !!matchMedia.map[match.id]) && (
+                            <MediaChip
+                              variant="button"
+                              matchId={match.id}
+                              preview={matchMedia.map[match.id]}
+                              title={`Fecha ${match.round}`}
+                              subtitle={['finished', 'completed'].includes(match.status) ? `${match.home_team?.name ?? ''} ${match.home_score ?? 0} – ${match.away_score ?? 0} ${match.away_team?.name ?? ''}` : `${match.home_team?.name ?? ''} vs ${match.away_team?.name ?? ''}`}
+                              className="!px-2 !py-1.5 !text-xs"
+                            />
                           )}
                           {isAdmin && (
                             <button
