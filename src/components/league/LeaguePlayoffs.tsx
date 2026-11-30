@@ -4,6 +4,10 @@ import { Championship } from '../../types/database';
 import { seriesLabel } from '../../utils/leagueStandings';
 import { CallupButton } from '../callup/CallupButton';
 import { fetchPlayoffs, PlayoffRow } from '../../utils/playoffChat';
+import { MediaChip } from '../media/MediaChip';
+import { useMediaPreview } from '../../hooks/useMediaPreview';
+import { MediaPreview } from '../../utils/matchMedia';
+import { RecentMedia } from '../media/RecentMedia';
 
 const ROUNDS: { id: string; label: string; prev?: string }[] = [
   { id: 'round_of_16', label: 'Octavos' },
@@ -95,7 +99,7 @@ const Side = ({
   </div>
 );
 
-const MatchBox = ({ m, prev, next }: { m: PlayoffRow; prev?: string; next?: boolean }) => {
+const MatchBox = ({ m, prev, next, media, seriesName }: { m: PlayoffRow; prev?: string; next?: boolean; media?: { on: boolean; pv?: MediaPreview }; seriesName?: string }) => {
   const decided = m.status === 'finished';
   const dated = !decided && !!m.match_date;
   const t1 = m.team1_name ?? (prev ? `Ganador ${prev} ${m.match_number * 2 - 1}` : 'Por definir');
@@ -131,6 +135,14 @@ const MatchBox = ({ m, prev, next }: { m: PlayoffRow; prev?: string; next?: bool
           <MapPin className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
           <span className="truncate">{m.venue}</span>
         </p>
+      )}
+      {media?.on && m.id && (decided || !!media.pv) && (
+        <MediaChip
+          playoffId={m.id}
+          preview={media.pv}
+          title={[seriesName, ROUND_NAME[m.round], m.leg ? (m.leg === 'first_leg' ? 'Ida' : 'Vuelta') : null].filter(Boolean).join(' · ')}
+          subtitle={decided ? `${t1} ${m.team1_score ?? 0} – ${m.team2_score ?? 0} ${t2}` : `${t1} vs ${t2}`}
+        />
       )}
       {!decided && m.id && m.team1_id && m.team2_id && (
         <CallupButton compact playoffId={m.id} home={{ id: m.team1_id, name: m.team1_name }} away={{ id: m.team2_id, name: m.team2_name }} />
@@ -170,6 +182,7 @@ export const LeaguePlayoffsView = ({ series, rows }: { series: Championship[]; r
   const venues = Array.from(new Set(nextRound.list.map((m) => m.venue).filter((v): v is string => !!v)));
   const sharedVenue = venues.length === 1 && nextRound.list.every((m) => m.venue === venues[0]) ? venues[0] : null;
   const twoLegs = rows.some((r) => !!r.leg);
+  const media = useMediaPreview([], rows.map((r) => r.id ?? '').filter(Boolean));
   if (withPlayoffs.length === 0) {
     return <p className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-600">Los playoffs todavía no están armados.</p>;
   }
@@ -244,6 +257,8 @@ export const LeaguePlayoffsView = ({ series, rows }: { series: Championship[]; r
         </section>
       )}
 
+      {media.available && <RecentMedia series={withPlayoffs} />}
+
       <div className="grid gap-4 lg:grid-cols-2">
         {withPlayoffs.map((s) => {
           const list = rows.filter((r) => r.championship_id === s.id);
@@ -280,6 +295,8 @@ export const LeaguePlayoffsView = ({ series, rows }: { series: Championship[]; r
                               m={m}
                               prev={r.prev}
                               next={nextRound.list.includes(m)}
+                              media={{ on: media.available, pv: m.id ? media.map[m.id] : undefined }}
+                              seriesName={seriesLabel(s)}
                             />
                           ))}
                         </div>
