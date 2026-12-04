@@ -29,6 +29,8 @@ interface Props extends MediaTarget {
   title: string;
   /** "Unión Ferroviario 2 – 2 Dep. Lautaro" */
   subtitle?: string;
+  /** Abre con el formulario de subida desplegado. */
+  startUpload?: boolean;
   onClose: () => void;
 }
 
@@ -42,7 +44,7 @@ interface Picked {
 }
 
 /** Galería de fotos y videos de un partido, con subida para organizador y capitanes. */
-export const MatchMediaModal = ({ matchId, playoffId, title, subtitle, onClose }: Props) => {
+export const MatchMediaModal = ({ matchId, playoffId, title, subtitle, startUpload = false, onClose }: Props) => {
   const { user } = useAuth();
   const target: MediaTarget = { matchId, playoffId };
   const targetId = (matchId || playoffId)!;
@@ -104,7 +106,7 @@ export const MatchMediaModal = ({ matchId, playoffId, title, subtitle, onClose }
 
         <div className="overflow-y-auto p-4 space-y-4">
           {data?.can_upload && remaining > 0 && (
-            <Uploader target={target} remaining={remaining} busy={uploading} setBusy={setUploading} onAdded={(added) => changed([...added, ...items])} />
+            <Uploader target={target} remaining={remaining} busy={uploading} setBusy={setUploading} startOpen={startUpload || items.length === 0} onAdded={(added) => changed([...added, ...items])} />
           )}
           {data?.can_upload && remaining === 0 && (
             <p className="rounded-mg-md bg-mg-surface-2 px-3 py-2 text-sm text-mg-muted">Este partido llegó al máximo de {data.limit} fotos y videos.</p>
@@ -179,15 +181,17 @@ const Uploader = ({
   remaining,
   busy,
   setBusy,
+  startOpen,
   onAdded,
 }: {
   target: MediaTarget;
   remaining: number;
   busy: boolean;
   setBusy: (b: boolean) => void;
+  startOpen: boolean;
   onAdded: (items: MediaItem[]) => void;
 }) => {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(startOpen);
   const [picked, setPicked] = useState<Picked[]>([]);
   const [link, setLink] = useState('');
   const [caption, setCaption] = useState('');

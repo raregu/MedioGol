@@ -5,6 +5,7 @@ import type { PlayoffMatch, PlayoffRound, Championship } from '../types/database
 import { TeamLogo } from './league/LeaguePlayoffs';
 import { MediaChip } from './media/MediaChip';
 import { useMediaPreview } from '../hooks/useMediaPreview';
+import { useAuth } from '../contexts/AuthContext';
 
 interface PlayoffBracketProps {
   championship: Championship;
@@ -104,6 +105,8 @@ const Leg = ({
 export default function PlayoffBracket({ championship, onMatchClick }: PlayoffBracketProps) {
   const [matches, setMatches] = useState<PlayoffMatch[] | null>(null);
   const media = useMediaPreview([], (matches ?? []).map((m) => m.id));
+  const { profile } = useAuth();
+  const isOrganizer = !!profile && (profile.role === 'admin_sistema' || championship.admin_id === profile.id);
 
   useEffect(() => {
     let alive = true;
@@ -169,6 +172,7 @@ export default function PlayoffBracket({ championship, onMatchClick }: PlayoffBr
                 <MediaChip
                   playoffId={m.id}
                   preview={pv}
+                  canUpload={isOrganizer}
                   title={[ROUND_NAME[round], legName].filter(Boolean).join(' · ')}
                   subtitle={m.status === 'finished' ? `${n1} ${m.team1_score} – ${m.team2_score} ${n2}` : `${n1} vs ${n2}`}
                 />

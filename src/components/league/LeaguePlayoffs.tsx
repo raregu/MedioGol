@@ -8,6 +8,7 @@ import { MediaChip } from '../media/MediaChip';
 import { useMediaPreview } from '../../hooks/useMediaPreview';
 import { MediaPreview } from '../../utils/matchMedia';
 import { RecentMedia } from '../media/RecentMedia';
+import { useAuth } from '../../contexts/AuthContext';
 
 const ROUNDS: { id: string; label: string; prev?: string }[] = [
   { id: 'round_of_16', label: 'Octavos' },
@@ -99,7 +100,7 @@ const Side = ({
   </div>
 );
 
-const MatchBox = ({ m, prev, next, media, seriesName }: { m: PlayoffRow; prev?: string; next?: boolean; media?: { on: boolean; pv?: MediaPreview }; seriesName?: string }) => {
+const MatchBox = ({ m, prev, next, media, seriesName }: { m: PlayoffRow; prev?: string; next?: boolean; media?: { on: boolean; pv?: MediaPreview; canUpload?: boolean }; seriesName?: string }) => {
   const decided = m.status === 'finished';
   const dated = !decided && !!m.match_date;
   const t1 = m.team1_name ?? (prev ? `Ganador ${prev} ${m.match_number * 2 - 1}` : 'Por definir');
@@ -140,6 +141,7 @@ const MatchBox = ({ m, prev, next, media, seriesName }: { m: PlayoffRow; prev?: 
         <MediaChip
           playoffId={m.id}
           preview={media.pv}
+          canUpload={media.canUpload}
           title={[seriesName, ROUND_NAME[m.round], m.leg ? (m.leg === 'first_leg' ? 'Ida' : 'Vuelta') : null].filter(Boolean).join(' · ')}
           subtitle={decided ? `${t1} ${m.team1_score ?? 0} – ${m.team2_score ?? 0} ${t2}` : `${t1} vs ${t2}`}
         />
@@ -183,6 +185,8 @@ export const LeaguePlayoffsView = ({ series, rows }: { series: Championship[]; r
   const sharedVenue = venues.length === 1 && nextRound.list.every((m) => m.venue === venues[0]) ? venues[0] : null;
   const twoLegs = rows.some((r) => !!r.leg);
   const media = useMediaPreview([], rows.map((r) => r.id ?? '').filter(Boolean));
+  const { profile } = useAuth();
+  const canUploadIn = (s: Championship) => !!profile && (profile.role === 'admin_sistema' || s.admin_id === profile.id);
   if (withPlayoffs.length === 0) {
     return <p className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-600">Los playoffs todavía no están armados.</p>;
   }
@@ -295,7 +299,7 @@ export const LeaguePlayoffsView = ({ series, rows }: { series: Championship[]; r
                               m={m}
                               prev={r.prev}
                               next={nextRound.list.includes(m)}
-                              media={{ on: media.available, pv: m.id ? media.map[m.id] : undefined }}
+                              media={{ on: media.available, pv: m.id ? media.map[m.id] : undefined, canUpload: canUploadIn(s) }}
                               seriesName={seriesLabel(s)}
                             />
                           ))}
