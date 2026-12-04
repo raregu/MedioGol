@@ -975,6 +975,7 @@ export const ChampionshipDetail = () => {
                               variant="button"
                               matchId={match.id}
                               preview={matchMedia.map[match.id]}
+                              canUpload={!!isAdmin}
                               title={`Fecha ${match.round}`}
                               subtitle={['finished', 'completed'].includes(match.status) ? `${match.home_team?.name ?? ''} ${match.home_score ?? 0} – ${match.away_score ?? 0} ${match.away_team?.name ?? ''}` : `${match.home_team?.name ?? ''} vs ${match.away_team?.name ?? ''}`}
                               className=""
@@ -1099,6 +1100,7 @@ export const ChampionshipDetail = () => {
                               variant="button"
                               matchId={match.id}
                               preview={matchMedia.map[match.id]}
+                              canUpload={!!isAdmin}
                               title={`Fecha ${match.round}`}
                               subtitle={['finished', 'completed'].includes(match.status) ? `${match.home_team?.name ?? ''} ${match.home_score ?? 0} – ${match.away_score ?? 0} ${match.away_team?.name ?? ''}` : `${match.home_team?.name ?? ''} vs ${match.away_team?.name ?? ''}`}
                               className="!px-2 !py-1.5 !text-xs"
