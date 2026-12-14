@@ -1,8 +1,8 @@
 import { FormEvent, useMemo, useState } from 'react';
-import { Download, Loader2, Minus, Paperclip, Plus, UserPlus, X } from 'lucide-react';
+import { ChevronRight, Download, Loader2, Minus, Paperclip, Pencil, Plus, UserPlus, Wallet, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useLeagueCash } from '../../hooks/useLeagueCash';
-import { CashCategory, CashKind, CashMovement } from '../../types/leagueCash';
+import { CashCategory, CashKind, CashMovement, CashSeriesBalance, CashTreasurer } from '../../types/leagueCash';
 import { downloadCsv, formatCLP, formatDay } from '../../utils/money';
 import { CATEGORY_LABEL, IN_CATEGORIES, OUT_CATEGORIES, PERIOD_LABEL, PeriodKey, monthLabel, periodRange } from '../../utils/leagueCash';
 import { CashMovementForm } from './CashMovementForm';
@@ -43,58 +43,176 @@ const MonthBars = ({ months }: { months: { month: string; income: number; expens
   );
 };
 
-/** Tesoreros de la liga (solo el administrador los ve y los cambia). */
-const Treasurers = ({ leagueId, list, onChanged }: { leagueId: string; list: { user_id: string; name: string }[]; onChanged: () => void }) => {
+/** Selector de series (todas = toda la liga). */
+const SeriesPicker = ({ series, value, onChange, idPrefix }: { series: { id: string; label: string }[]; value: string[] | null; onChange: (v: string[] | null) => void; idPrefix: string }) => (
+  <fieldset className="space-y-2">
+    <legend className="text-xs font-bold text-mg-muted mb-1">Qué cuida</legend>
+    <div className="flex flex-wrap gap-2">
+      <label className={`inline-flex items-center gap-2 min-h-[40px] px-3 rounded-mg-md border text-sm font-bold cursor-pointer ${value === null ? 'border-mg-pitch bg-mg-pitch-tint' : 'border-mg-line-strong bg-mg-surface'}`}>
+        <input type="radio" name={`${idPrefix}-scope`} checked={value === null} onChange={() => onChange(null)} className="h-4 w-4" /> Toda la liga
+      </label>
+      <label className={`inline-flex items-center gap-2 min-h-[40px] px-3 rounded-mg-md border text-sm font-bold cursor-pointer ${value !== null ? 'border-mg-pitch bg-mg-pitch-tint' : 'border-mg-line-strong bg-mg-surface'}`}>
+        <input type="radio" name={`${idPrefix}-scope`} checked={value !== null} onChange={() => onChange(value ?? [])} className="h-4 w-4" /> Solo algunas series
+      </label>
+    </div>
+    {value !== null && (
+      <div className="flex flex-wrap gap-2">
+        {series.map((s) => {
+          const on = value.includes(s.id);
+          return (
+            <label key={s.id} className={`inline-flex items-center gap-2 min-h-[36px] px-3 rounded-full border text-sm font-semibold cursor-pointer ${on ? 'border-mg-pitch bg-mg-pitch-tint' : 'border-mg-line bg-mg-surface'}`}>
+              <input type="checkbox" checked={on} onChange={() => onChange(on ? value.filter((x) => x !== s.id) : [...value, s.id])} className="h-4 w-4" />
+              {s.label}
+            </label>
+          );
+        })}
+      </div>
+    )}
+  </fieldset>
+);
+
+const scopeText = (t: CashTreasurer) => (t.series === null ? 'Toda la liga' : t.series.map((s) => s.label).join(', ') || 'Sin series');
+
+/** Tesoreros de la liga y configuración de la caja (solo el administrador). */
+const Treasurers = ({
+  leagueId,
+  list,
+  series,
+  merge,
+  onChanged,
+}: {
+  leagueId: string;
+  list: CashTreasurer[];
+  series: { id: string; label: string }[];
+  merge: boolean;
+  onChanged: () => void;
+}) => {
   const [email, setEmail] = useState('');
+  const [scope, setScope] = useState<string[] | null>(null);
+  const [collect, setCollect] = useState(false);
+  const [editing, setEditing] = useState<{ user_id: string; scope: string[] | null; collect: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
+    if (scope !== null && scope.length === 0) return setMsg({ ok: false, text: 'Elige al menos una serie.' });
     setBusy(true);
     setMsg(null);
-    const { data, error } = await supabase.rpc('league_treasurer_add', { p_league: leagueId, p_email: email.trim() });
+    const { data, error } = await supabase.rpc('league_treasurer_add', { p_league: leagueId, p_email: email.trim(), ...(scope || collect ? { p_series: scope, p_can_collect: collect } : {}) });
     setBusy(false);
     if (error) return setMsg({ ok: false, text: errorText(error, 'No se pudo agregar al tesorero.') });
     setEmail('');
-    setMsg({ ok: true, text: `${(data as { name: string }).name} ahora puede registrar movimientos.` });
+    setScope(null);
+    setCollect(false);
+    setMsg({ ok: true, text: `${(data as { name: string }).name} ahora es tesorero${scope ? ' de sus series' : ' de la liga'}.` });
     onChanged();
   };
-  const remove = async (userId: string, name: string) => {
-    if (!window.confirm(`¿Quitar a ${name} como tesorero de la liga?`)) return;
-    const { error } = await supabase.rpc('league_treasurer_remove', { p_league: leagueId, p_user: userId });
+  const save = async () => {
+    if (!editing) return;
+    if (editing.scope !== null && editing.scope.length === 0) return setMsg({ ok: false, text: 'Elige al menos una serie.' });
+    setBusy(true);
+    setMsg(null);
+    const { error } = await supabase.rpc('league_treasurer_update', { p_league: leagueId, p_user: editing.user_id, p_series: editing.scope, p_can_collect: editing.collect });
+    setBusy(false);
+    if (error) return setMsg({ ok: false, text: errorText(error, 'No se pudo guardar.') });
+    setEditing(null);
+    setMsg({ ok: true, text: 'Cambios guardados.' });
+    onChanged();
+  };
+  const remove = async (t: CashTreasurer) => {
+    if (!window.confirm(`¿Quitar a ${t.name} como tesorero?`)) return;
+    const { error } = await supabase.rpc('league_treasurer_remove', { p_league: leagueId, p_user: t.user_id });
     if (error) return setMsg({ ok: false, text: errorText(error, 'No se pudo quitar al tesorero.') });
+    onChanged();
+  };
+  const toggleMerge = async (v: boolean) => {
+    setBusy(true);
+    const { error } = await supabase.rpc('league_cash_set_merge', { p_league: leagueId, p_merge: v });
+    setBusy(false);
+    if (error) return setMsg({ ok: false, text: errorText(error, 'No se pudo cambiar la configuración.') });
     onChanged();
   };
 
   return (
-    <section aria-labelledby="treasurers-title" className="bg-mg-surface border border-mg-line rounded-mg-lg p-4 space-y-3">
+    <section aria-labelledby="treasurers-title" className="bg-mg-surface border border-mg-line rounded-mg-lg p-4 space-y-4">
       <div>
-        <h3 id="treasurers-title" className="font-extrabold">Tesoreros</h3>
-        <p className="text-sm text-mg-muted">Pueden ver la caja, registrar ingresos y egresos y anularlos. No pueden nombrar a otros tesoreros.</p>
+        <h3 id="treasurers-title" className="font-extrabold">Tesoreros y configuración</h3>
+        <p className="text-sm text-mg-muted">
+          El tesorero de toda la liga ve la caja completa. El tesorero de una serie solo ve y registra lo de sus series. Ninguno puede nombrar a otros tesoreros.
+        </p>
       </div>
+
+      <label className="flex items-start gap-3 rounded-mg-md border border-mg-line bg-mg-surface-2 p-3 cursor-pointer">
+        <input type="checkbox" checked={merge} disabled={busy} onChange={(e) => toggleMerge(e.target.checked)} className="h-5 w-5 mt-0.5" />
+        <span>
+          <span className="block font-bold">Sumar las series a la caja de la liga</span>
+          <span className="block text-sm text-mg-muted">
+            {merge
+              ? 'Una sola caja: el total de la liga incluye la plata de todas las series, con su saldo por separado.'
+              : 'Cajas separadas: cada serie tiene su propia caja y la de la liga solo muestra los movimientos generales.'}
+          </span>
+        </span>
+      </label>
+
       {list.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {list.map((t) => (
-            <li key={t.user_id} className="inline-flex items-center gap-1 rounded-full border border-mg-line bg-mg-surface-2 pl-3 pr-1 py-1 text-sm font-bold">
-              {t.name}
-              <button type="button" onClick={() => remove(t.user_id, t.name)} className="h-7 w-7 inline-flex items-center justify-center rounded-full hover:bg-mg-danger-tint text-mg-muted hover:text-mg-danger" aria-label={`Quitar a ${t.name}`}>
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
+        <ul className="divide-y divide-mg-line rounded-mg-md border border-mg-line">
+          {list.map((t) =>
+            editing?.user_id === t.user_id ? (
+              <li key={t.user_id} className="p-3 space-y-3 bg-mg-surface-2">
+                <p className="font-bold">{t.name}</p>
+                <SeriesPicker series={series} value={editing.scope} onChange={(v) => setEditing({ ...editing, scope: v })} idPrefix={`edit-${t.user_id}`} />
+                <label className="flex items-center gap-2 text-sm font-semibold">
+                  <input type="checkbox" checked={editing.collect} onChange={(e) => setEditing({ ...editing, collect: e.target.checked })} className="h-4 w-4" />
+                  Puede registrar y aprobar pagos de los equipos
+                </label>
+                <div className="flex gap-2">
+                  <button type="button" onClick={save} disabled={busy} className={primaryBtn}>
+                    {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Guardar
+                  </button>
+                  <button type="button" onClick={() => setEditing(null)} className={secondaryBtn}>
+                    Cancelar
+                  </button>
+                </div>
+              </li>
+            ) : (
+              <li key={t.user_id} className="flex flex-wrap items-center gap-2 p-3">
+                <span className="flex-1 min-w-[10rem]">
+                  <span className="block font-bold">{t.name}</span>
+                  <span className="block text-xs text-mg-muted">
+                    {scopeText(t)}
+                    {t.can_collect ? ' · cobra a los equipos' : ''}
+                  </span>
+                </span>
+                <button type="button" onClick={() => setEditing({ user_id: t.user_id, scope: t.series ? t.series.map((x) => x.id) : null, collect: t.can_collect })} className="inline-flex items-center gap-1 min-h-[36px] px-2 text-sm font-bold text-mg-pitch-deep">
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar
+                </button>
+                <button type="button" onClick={() => remove(t)} className="h-9 w-9 inline-flex items-center justify-center rounded-full hover:bg-mg-danger-tint text-mg-muted hover:text-mg-danger" aria-label={`Quitar a ${t.name}`}>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </li>
+            )
+          )}
         </ul>
       )}
-      <form onSubmit={add} className="flex flex-wrap gap-2">
-        <label htmlFor="treasurer-email" className="sr-only">Correo del tesorero</label>
-        <input id="treasurer-email" type="email" required placeholder="correo@ejemplo.cl" value={email} onChange={(e) => setEmail(e.target.value)} className={`${fieldClass} flex-1 min-w-[14rem]`} />
+
+      <form onSubmit={add} className="space-y-3 rounded-mg-md border border-dashed border-mg-line-strong p-3">
+        <p className="font-bold text-sm">Agregar tesorero</p>
+        <div>
+          <label htmlFor="treasurer-email" className="block text-xs font-bold text-mg-muted mb-1">Correo de su cuenta en MedioGol</label>
+          <input id="treasurer-email" type="email" required placeholder="correo@ejemplo.cl" value={email} onChange={(e) => setEmail(e.target.value)} className={fieldClass} />
+        </div>
+        {series.length > 0 && <SeriesPicker series={series} value={scope} onChange={setScope} idPrefix="new" />}
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" checked={collect} onChange={(e) => setCollect(e.target.checked)} className="h-4 w-4" />
+          Puede registrar y aprobar pagos de los equipos{scope ? ' de sus series' : ''}
+        </label>
         <button type="submit" disabled={busy} className={secondaryBtn}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <UserPlus className="h-4 w-4" aria-hidden="true" />}
           Agregar tesorero
         </button>
       </form>
-      <p className="text-xs text-mg-muted">La persona debe tener una cuenta en MedioGol con ese correo.</p>
       {msg && (
         <p role={msg.ok ? 'status' : 'alert'} className={`text-sm font-bold ${msg.ok ? 'text-mg-pitch-deep' : 'text-mg-danger'}`}>
           {msg.text}
@@ -103,6 +221,36 @@ const Treasurers = ({ leagueId, list, onChanged }: { leagueId: string; list: { u
     </section>
   );
 };
+
+/** Saldo de cada serie (vista de toda la liga). */
+const SeriesBalances = ({ rows, general, merge, onOpen }: { rows: CashSeriesBalance[]; general: number | null; merge: boolean; onOpen: (id: string) => void }) => (
+  <section aria-labelledby="series-bal-title" className="bg-mg-surface border border-mg-line rounded-mg-lg overflow-hidden">
+    <h2 id="series-bal-title" className="font-extrabold px-4 py-3 border-b border-mg-line">
+      {merge ? 'Saldo por serie' : 'Cajas de las series'}
+    </h2>
+    <ul className="divide-y divide-mg-line">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <button type="button" onClick={() => onOpen(r.id)} className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-mg-surface-2">
+            <span className="flex-1 min-w-[8rem]">
+              <span className="block font-bold">{r.label}</span>
+              <span className="block text-xs text-mg-muted">{r.treasurers.length ? `Tesorero: ${r.treasurers.join(', ')}` : 'Sin tesorero propio'}</span>
+            </span>
+            {r.receivable > 0 && <span className="text-xs font-bold text-[#8a5a00]">Por cobrar {formatCLP(r.receivable)}</span>}
+            <span className={`mg-num font-extrabold ${r.balance < 0 ? 'text-mg-danger' : ''}`}>{formatCLP(r.balance)}</span>
+            <ChevronRight className="h-4 w-4 text-mg-muted" aria-hidden="true" />
+          </button>
+        </li>
+      ))}
+      {general !== null && (
+        <li className="flex items-center gap-3 px-4 py-3 bg-mg-surface-2">
+          <span className="flex-1 font-bold">General de la liga <span className="font-normal text-xs text-mg-muted">(movimientos sin serie)</span></span>
+          <span className={`mg-num font-extrabold ${general < 0 ? 'text-mg-danger' : ''}`}>{formatCLP(general)}</span>
+        </li>
+      )}
+    </ul>
+  </section>
+);
 
 /** Caja de la liga: ingresos automáticos (pagos de equipos aprobados) + movimientos manuales. */
 export const LeagueCashView = ({ league }: { league: { id: string; name: string } }) => {
@@ -113,6 +261,8 @@ export const LeagueCashView = ({ league }: { league: { id: string; name: string 
   const [form, setForm] = useState<CashKind | null>(null);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // null = toda la liga; el tesorero de serie queda en la serie que devuelve la base
+  const [series, setSeries] = useState<string | null>(null);
   const range = useMemo(() => periodRange(period), [period]);
   const { status, overview, movements, hasMore, loadingMore, loadMore, fetchAll, reload } = useLeagueCash(league.id, {
     from: range.from,
@@ -120,6 +270,7 @@ export const LeagueCashView = ({ league }: { league: { id: string; name: string 
     kind,
     category,
     includeVoid,
+    series,
   });
 
   if (status === 'loading') return <p role="status" className="py-16 text-center text-mg-muted">Cargando la caja…</p>;
@@ -135,6 +286,9 @@ export const LeagueCashView = ({ league }: { league: { id: string; name: string 
     );
 
   const income = overview.income_auto + overview.income_manual;
+  const full = overview.role !== 'series';
+  const current = overview.series_id;
+  const currentLabel = current ? overview.series.find((x) => x.id === current)?.label ?? 'Serie' : overview.general_only ? 'General de la liga' : 'Toda la liga';
   const showAuto = kind !== 'out' && !category;
 
   const openReceipt = async (m: CashMovement) => {
@@ -160,7 +314,7 @@ export const LeagueCashView = ({ league }: { league: { id: string; name: string 
         out.push([m.occurred_on, m.kind === 'in' ? 'Ingreso' : 'Egreso', CATEGORY_LABEL[m.category], m.description, m.series || 'Toda la liga', METHOD_LABEL[m.method], m.kind === 'in' ? m.amount : -m.amount, m.status === 'void' ? `Anulado: ${m.void_reason || ''}` : 'Vigente', m.created_by_name || ''])
       );
       if (showAuto) overview.auto.forEach((a) => out.push([`${a.month}`, 'Ingreso', 'Pagos de equipos (automático)', `${a.count} pagos aprobados`, a.series, '', a.total, 'Vigente', 'Cobros']));
-      downloadCsv(`caja-${league.name.replace(/[^\w-]+/g, '-').toLowerCase()}-${range.to}.csv`, out);
+      downloadCsv(`caja-${`${league.name}${current ? `-${currentLabel}` : ''}`.replace(/[^\w-]+/g, '-').toLowerCase()}-${range.to}.csv`, out);
     } catch (err) {
       console.error('export cash', err);
       setNotice('No se pudo exportar.');
@@ -185,6 +339,23 @@ export const LeagueCashView = ({ league }: { league: { id: string; name: string 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3">
+        {(full || overview.series.length > 1) && (
+          <label className="space-y-1">
+            <span className="block text-xs font-bold text-mg-muted">Caja</span>
+            <select value={current ?? ''} onChange={(e) => setSeries(e.target.value || null)} className={`${fieldClass} w-auto`}>
+              {full && <option value="">{overview.merge ? 'Toda la liga' : 'General de la liga'}</option>}
+              {overview.series.map((x) => (
+                <option key={x.id} value={x.id}>{x.label}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!full && overview.series.length === 1 && (
+          <p className="space-y-1">
+            <span className="block text-xs font-bold text-mg-muted">Caja</span>
+            <span className="block font-extrabold min-h-[44px] leading-[44px]">{currentLabel}</span>
+          </p>
+        )}
         <label className="space-y-1">
           <span className="block text-xs font-bold text-mg-muted">Período</span>
           <select value={period} onChange={(e) => setPeriod(e.target.value as PeriodKey)} className={`${fieldClass} w-auto`}>
@@ -212,6 +383,8 @@ export const LeagueCashView = ({ league }: { league: { id: string; name: string 
           leagueId={league.id}
           kind={form}
           series={overview.series}
+          defaultSeries={current}
+          allowGeneral={full}
           onCancel={() => setForm(null)}
           onDone={() => {
             setForm(null);
@@ -229,12 +402,25 @@ export const LeagueCashView = ({ league }: { league: { id: string; name: string 
         </p>
       )}
 
-      <section aria-label="Resumen de la caja" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile label="Ingresos" value={formatCLP(income)} tone="good" hint={`${formatCLP(overview.income_auto)} de pagos de equipos`} />
+      {overview.general_only && (
+        <p className="text-sm text-mg-muted">Cada serie tiene su propia caja. Aquí solo están los movimientos generales de la liga; elige una serie arriba para ver la suya.</p>
+      )}
+      {current && overview.can_collect && (
+        <a href={`/pagos?championship=${current}`} className={`${secondaryBtn} w-full sm:w-auto`}>
+          <Wallet className="h-4 w-4" aria-hidden="true" /> Cobros a los equipos de {currentLabel}
+        </a>
+      )}
+
+      <section aria-label="Resumen de la caja" className={`grid grid-cols-2 ${overview.receivable === null ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3`}>
+        <Tile label="Ingresos" value={formatCLP(income)} tone="good" hint={overview.general_only ? 'Movimientos generales' : `${formatCLP(overview.income_auto)} de pagos de equipos`} />
         <Tile label="Egresos" value={formatCLP(overview.expense)} tone={overview.expense > 0 ? 'danger' : 'default'} hint={PERIOD_LABEL[period]} />
         <Tile label="Saldo en caja" value={formatCLP(overview.balance)} tone={overview.balance < 0 ? 'danger' : 'default'} hint={`Al ${formatDay(overview.to)}`} />
-        <Tile label="Por cobrar a equipos" value={formatCLP(overview.receivable)} tone={overview.receivable > 0 ? 'warn' : 'default'} hint="Deudas de hoy" />
+        {overview.receivable !== null && <Tile label="Por cobrar a equipos" value={formatCLP(overview.receivable)} tone={overview.receivable > 0 ? 'warn' : 'default'} hint="Deudas de hoy" />}
       </section>
+
+      {!current && overview.series_balances && overview.series_balances.length > 0 && (
+        <SeriesBalances rows={overview.series_balances} general={overview.merge ? overview.general_balance : null} merge={overview.merge} onOpen={setSeries} />
+      )}
 
       <MonthBars months={overview.months} />
 
@@ -321,7 +507,9 @@ export const LeagueCashView = ({ league }: { league: { id: string; name: string 
         )}
       </section>
 
-      {overview.role === 'admin' && overview.treasurers && <Treasurers leagueId={league.id} list={overview.treasurers} onChanged={reload} />}
+      {overview.role === 'admin' && overview.treasurers && !current && (
+        <Treasurers leagueId={league.id} list={overview.treasurers} series={overview.series} merge={overview.merge} onChanged={reload} />
+      )}
     </div>
   );
 };
