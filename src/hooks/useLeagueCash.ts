@@ -11,6 +11,8 @@ export interface CashFilters {
   kind: CashKind | null;
   category: CashCategory | null;
   includeVoid: boolean;
+  /** null = toda la liga (el tesorero de serie siempre queda en una de sus series) */
+  series: string | null;
 }
 
 /** Caja de la liga: resumen del período + movimientos paginados (cursor). Datos privados: sin caché. */
@@ -21,7 +23,7 @@ export const useLeagueCash = (leagueId: string, filters: CashFilters) => {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
-  const { from, to, kind, category, includeVoid } = filters;
+  const { from, to, kind, category, includeVoid, series } = filters;
 
   const listArgs = useCallback(
     (cursor?: CashMovement) => ({
@@ -34,8 +36,10 @@ export const useLeagueCash = (leagueId: string, filters: CashFilters) => {
       p_before_day: cursor?.occurred_on ?? null,
       p_before_created: cursor?.created_at ?? null,
       p_limit: PAGE,
+      // Solo se envía si hay serie: así sigue funcionando antes de aplicar la migración de tesoreros por serie
+      ...(series ? { p_series: series } : {}),
     }),
-    [leagueId, from, to, kind, category, includeVoid]
+    [leagueId, from, to, kind, category, includeVoid, series]
   );
 
   const load = useCallback(async () => {
@@ -44,7 +48,7 @@ export const useLeagueCash = (leagueId: string, filters: CashFilters) => {
     ctrl.current = c;
     setStatus((s) => (s === 'ready' ? s : 'loading'));
     const [ov, list] = await Promise.all([
-      supabase.rpc('league_cash_overview', { p_league: leagueId, p_from: from, p_to: to }).abortSignal(c.signal),
+      supabase.rpc('league_cash_overview', { p_league: leagueId, p_from: from, p_to: to, ...(series ? { p_series: series } : {}) }).abortSignal(c.signal),
       supabase.rpc('league_cash_list', listArgs()).abortSignal(c.signal),
     ]);
     if (c.signal.aborted) return;
@@ -56,11 +60,22 @@ export const useLeagueCash = (leagueId: string, filters: CashFilters) => {
       return setStatus('error');
     }
     const rows = (list.data || []) as CashMovement[];
-    setOverview(ov.data as CashOverview);
+    const o = ov.data as Partial<CashOverview> & Pick<CashOverview, 'role'>;
+    // Valores por defecto si la base todavía no tiene la migración de tesoreros por serie
+    setOverview({
+      ...(o as CashOverview),
+      series_id: o.series_id ?? null,
+      merge: o.merge ?? true,
+      general_only: o.general_only ?? false,
+      can_collect: o.can_collect ?? o.role === 'admin',
+      series_balances: o.series_balances ?? null,
+      general_balance: o.general_balance ?? null,
+      treasurers: o.treasurers ? o.treasurers.map((t) => ({ ...t, series: t.series ?? null, can_collect: t.can_collect ?? false })) : null,
+    });
     setMovements(rows);
     setHasMore(rows.length === PAGE);
     setStatus('ready');
-  }, [leagueId, from, to, listArgs]);
+  }, [leagueId, from, to, series, listArgs]);
 
   const loadMore = useCallback(async () => {
     const last = movements[movements.length - 1];

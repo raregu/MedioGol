@@ -12,6 +12,10 @@ interface Props {
   leagueId: string;
   kind: CashKind;
   series: { id: string; label: string }[];
+  /** Serie preseleccionada (la que se está viendo) */
+  defaultSeries?: string | null;
+  /** false = el movimiento debe ser de una serie (tesorero de serie) */
+  allowGeneral?: boolean;
   onDone: () => void;
   onCancel: () => void;
 }
@@ -19,14 +23,14 @@ interface Props {
 const MAX_PDF = 5 * 1024 * 1024;
 
 /** Registrar un ingreso o un egreso manual de la caja de la liga. */
-export const CashMovementForm = ({ leagueId, kind, series, onDone, onCancel }: Props) => {
+export const CashMovementForm = ({ leagueId, kind, series, defaultSeries = null, allowGeneral = true, onDone, onCancel }: Props) => {
   const cats = kind === 'in' ? IN_CATEGORIES : OUT_CATEGORIES;
   const [category, setCategory] = useState<CashCategory>(cats[0]);
   const [amount, setAmount] = useState<number | null>(null);
   const [day, setDay] = useState(todayCL());
   const [description, setDescription] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('transfer');
-  const [championship, setChampionship] = useState('');
+  const [championship, setChampionship] = useState(defaultSeries ?? (allowGeneral ? '' : series[0]?.id ?? ''));
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,11 +104,11 @@ export const CashMovementForm = ({ leagueId, kind, series, onDone, onCancel }: P
       <Field label="Descripción" hint={kind === 'in' ? 'Ej.: Auspicio Ferretería Central, temporada 2026.' : 'Ej.: Arriendo cancha Mundo Nuevo, fecha 8.'}>
         {(id) => <input id={id} required maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} className={fieldClass} />}
       </Field>
-      {series.length > 1 && (
-        <Field label="Serie (opcional)" hint="Solo si el movimiento es de una serie en particular.">
+      {(allowGeneral ? series.length > 0 : series.length > 1) && (
+        <Field label={allowGeneral ? 'Serie (opcional)' : 'Serie'} hint={allowGeneral ? 'Elige una serie si el movimiento es solo de ella.' : undefined}>
           {(id) => (
             <select id={id} value={championship} onChange={(e) => setChampionship(e.target.value)} className={fieldClass}>
-              <option value="">Toda la liga</option>
+              {allowGeneral && <option value="">General de la liga</option>}
               {series.map((s) => (
                 <option key={s.id} value={s.id}>{s.label}</option>
               ))}
