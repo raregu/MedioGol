@@ -140,7 +140,7 @@ export const LeagueDetail = () => {
     if (!profile || !league || canManage) return setIsTreasurer(false);
     let alive = true;
     supabase.rpc('league_cash_role', { p_league: league.id }).then(({ data, error }) => {
-      if (alive) setIsTreasurer(!error && data === 'treasurer');
+      if (alive) setIsTreasurer(!error && (data === 'treasurer' || data === 'series'));
     });
     return () => {
       alive = false;
