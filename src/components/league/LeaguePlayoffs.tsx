@@ -5,6 +5,7 @@ import { seriesLabel } from '../../utils/leagueStandings';
 import { CallupButton } from '../callup/CallupButton';
 import { fetchPlayoffs, PlayoffRow } from '../../utils/playoffChat';
 import { MediaChip } from '../media/MediaChip';
+import { shortTeamName } from '../../utils/teamName';
 import { useMediaPreview } from '../../hooks/useMediaPreview';
 import { MediaPreview } from '../../utils/matchMedia';
 import { RecentMedia } from '../media/RecentMedia';
@@ -85,7 +86,9 @@ const Side = ({
   <div className={`flex items-center justify-between gap-2 px-2.5 py-1.5 ${won ? 'bg-mg-pitch-tint font-extrabold text-mg-ink' : decided ? 'text-mg-muted' : 'text-mg-ink font-semibold'}`}>
     <span className="flex items-center gap-2 min-w-0">
       <TeamLogo name={name} url={logo} known={known} />
-      <span className="truncate text-[13px]">{name}</span>
+      <span className="line-clamp-2 break-words leading-tight text-[13px]" title={name}>
+        {known ? shortTeamName(name) : name}
+      </span>
     </span>
     {score !== null && (
       <span className="mg-num text-sm font-extrabold whitespace-nowrap">
