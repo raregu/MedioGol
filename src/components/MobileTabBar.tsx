@@ -41,14 +41,14 @@ export const MobileTabBar = ({ profile, menuOpen, onToggleMenu, pendingInvitatio
   }
 
   const itemClass = (active: boolean) =>
-    `relative flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[56px] px-1 text-[11px] leading-tight font-bold ${
-      active ? 'text-mg-pitch-deep' : 'text-mg-muted'
+    `mg-press relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 text-[11.5px] leading-tight font-semibold ${
+      active ? 'text-mg-ink [&_svg]:text-mg-pitch' : 'text-mg-muted'
     }`;
 
   return (
     <nav
       aria-label="Navegación principal"
-      className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-mg-surface border-t border-mg-line shadow-[0_-4px_16px_rgba(12,26,46,0.06)] pb-[env(safe-area-inset-bottom)]"
+      className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-mg-surface border-t border-mg-line pb-[env(safe-area-inset-bottom)]"
     >
       <ul className="flex">
         {items.map(({ href, label, icon: Icon, badge, match }) => {
@@ -56,7 +56,6 @@ export const MobileTabBar = ({ profile, menuOpen, onToggleMenu, pendingInvitatio
           return (
             <li key={label} className="flex-1 min-w-0 flex">
               <a href={href} aria-current={active ? 'page' : undefined} className={itemClass(active)}>
-                {active && <span className="absolute top-0 inset-x-4 h-[3px] rounded-b bg-mg-pitch" aria-hidden="true" />}
                 <span className="relative">
                   <Icon className="h-[22px] w-[22px]" aria-hidden="true" />
                   {!!badge && badge > 0 && (
