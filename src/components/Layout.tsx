@@ -81,46 +81,46 @@ export const Layout = ({ children }: LayoutProps) => {
 
   return (
     <div className="min-h-screen bg-mg-bg pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
-      <nav className="bg-white/80 backdrop-blur-md shadow-lg sticky top-0 z-50 border-b border-gray-200">
+      <nav className="bg-mg-surface sticky top-0 z-50 border-b border-mg-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-20">
+          <div className="flex justify-between h-14 md:h-16">
             <a href="/" className="flex items-center gap-2.5">
-              <img src="/logo-mediogol.png" alt="" className="h-11 w-11" />
-              <span className="font-display text-[28px] leading-none font-extrabold uppercase tracking-[0.01em] text-mg-ink">
+              <img src="/logo-mediogol.png" alt="" className="h-8 w-8 md:h-9 md:w-9" />
+              <span className="font-display text-[24px] md:text-[26px] leading-none font-black text-mg-ink">
                 Medio<span className="text-mg-pitch">Gol</span>
               </span>
             </a>
 
-            <div className="hidden md:flex items-center space-x-1">
-              <a href="/" className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2">
-                <Trophy className="h-5 w-5" />
+            <div className="hidden md:flex items-center gap-0.5">
+              <a href="/" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
+                <Trophy className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                 Inicio
               </a>
-              <a href="/search" className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2">
-                <Search className="h-5 w-5" />
+              <a href="/search" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
+                <Search className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                 Buscar
               </a>
-              <a href="/leagues" className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2">
-                <Layers className="h-5 w-5" />
+              <a href="/leagues" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
+                <Layers className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                 Ligas
               </a>
-              <a href="/teams" className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2">
-                <Users className="h-5 w-5" />
+              <a href="/teams" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
+                <Users className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                 Equipos
               </a>
               {profile && (
                 <>
-                  <a href="/my-teams" className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2 relative">
-                    <Users className="h-5 w-5" />
-                    Mis Equipos
+                  <a href="/my-teams" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2 relative">
+                    <Users className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
+                    Mis equipos
                     {pendingInvitations > 0 && (
-                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center shadow-lg animate-pulse">
+                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center ">
                         {pendingInvitations}
                       </span>
                     )}
                   </a>
-                  <a href="/grupos" className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2 relative">
-                    <CalendarClock className="h-5 w-5" aria-hidden="true" />
+                  <a href="/grupos" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2 relative">
+                    <CalendarClock className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                     Grupos
                     {playPending > 0 && (
                       <span className="absolute -top-1 -right-1 bg-mg-gold text-mg-on-gold text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center" aria-label={`${playPending} por responder`}>
@@ -128,30 +128,30 @@ export const Layout = ({ children }: LayoutProps) => {
                       </span>
                     )}
                   </a>
-                  <a href="/messages" className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2">
-                    <MessageSquare className="h-5 w-5" />
+                  <a href="/messages" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                     Mensajes
                   </a>
-                  <a href="/live-matches" className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2">
-                    <Trophy className="h-5 w-5" />
+                  <a href="/live-matches" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
+                    <Trophy className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                     Eventos
                   </a>
-                  <a href="/credential" className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2">
-                    <Shield className="h-5 w-5" />
-                    Mi Credencial
+                  <a href="/credential" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
+                    <Shield className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
+                    Credencial
                   </a>
                   {['admin_sistema', 'admin_campeonato', 'encargado_turno'].includes(profile.role) && (
-                    <a href="/validate" className="px-3 py-2 text-gray-700 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all font-semibold flex items-center gap-2">
-                      <Shield className="h-5 w-5" />
+                    <a href="/validate" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
+                      <Shield className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                       Validar
                     </a>
                   )}
                   {profile.role !== 'usuario' && profile.role !== 'encargado_turno' && (
                     <a
                       href={pendingOrganizerRequests > 0 ? '/admin?tab=solicitudes' : '/admin'}
-                      className="px-3 py-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all font-semibold flex items-center gap-2 relative"
+                      className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2 relative"
                     >
-                      <BarChart3 className="h-5 w-5" />
+                      <BarChart3 className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                       Administrar
                       {pendingOrganizerRequests > 0 && (
                         <span className="absolute -top-1 -right-1 bg-mg-gold text-mg-on-gold text-xs font-extrabold rounded-full min-w-5 h-5 px-1 flex items-center justify-center">
@@ -164,8 +164,8 @@ export const Layout = ({ children }: LayoutProps) => {
                 </>
               )}
               {!profile && (
-                <a href="/organizar" className="px-3 py-2 text-mg-pitch-deep hover:bg-mg-pitch-tint rounded-xl transition-all font-bold flex items-center gap-2 whitespace-nowrap">
-                  <Flag className="h-5 w-5" aria-hidden="true" />
+                <a href="/organizar" className="px-3 py-2 text-mg-pitch-deep hover:bg-mg-pitch-tint rounded-mg-md transition-colors font-bold flex items-center gap-2 whitespace-nowrap">
+                  <Flag className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                   Organiza tu liga
                 </a>
               )}
@@ -177,7 +177,7 @@ export const Layout = ({ children }: LayoutProps) => {
                   {canUseAssistant && (
                     <button
                       onClick={() => setAssistantOpen(true)}
-                      className="h-11 w-11 inline-flex items-center justify-center text-mg-pitch-deep bg-mg-pitch-tint hover:bg-emerald-100 rounded-xl transition-all"
+                      className="h-11 w-11 inline-flex items-center justify-center text-mg-pitch-deep bg-mg-pitch-tint rounded-mg-md mg-press"
                       title="Asistente: pregúntale cómo hacer algo"
                       aria-label="Abrir asistente"
                     >
@@ -187,22 +187,22 @@ export const Layout = ({ children }: LayoutProps) => {
                   {pendingNotifications > 0 && (
                     <button
                       onClick={() => setShowNotifications(true)}
-                      className="relative p-2.5 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all"
+                      className="relative p-2.5 text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors"
                       title="Notificaciones de capitán"
                     >
-                      <Bell className="h-5 w-5" />
-                      <span className="absolute top-0 right-0 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center shadow-lg animate-pulse">
+                      <Bell className="h-5 w-5" aria-hidden="true" />
+                      <span className="absolute top-0 right-0 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center ">
                         {pendingNotifications}
                       </span>
                     </button>
                   )}
-                  <a href={`/player/${profile.id}`} className="text-right hover:bg-gray-100 px-3 py-2 rounded-xl transition-all">
+                  <a href={`/player/${profile.id}`} className="text-right hover:bg-mg-surface-2 px-3 py-2 rounded-mg-md transition-colors">
                     <p className="text-sm font-bold text-gray-900">{profile.full_name}</p>
                     <p className="text-xs text-gray-600 capitalize font-medium">{profile.role.replace('_', ' ')}</p>
                   </a>
                   <button
                     onClick={handleSignOut}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl hover:from-red-600 hover:to-red-700 transition-all shadow-lg hover:shadow-xl font-bold"
+                    className="flex items-center gap-2 px-5 py-2.5 border border-mg-line text-mg-ink rounded-mg-md hover:border-mg-danger hover:text-mg-danger transition-colors mg-press font-bold"
                   >
                     <LogOut className="h-4 w-4" />
                     Salir
@@ -210,10 +210,10 @@ export const Layout = ({ children }: LayoutProps) => {
                 </div>
               ) : (
                 <div className="flex gap-3">
-                  <a href="/login" className="px-5 py-2.5 text-emerald-600 hover:text-emerald-700 font-bold border-2 border-emerald-600 rounded-xl hover:bg-emerald-50 transition-all">
+                  <a href="/login" className="px-5 py-2.5 text-mg-ink font-bold border border-mg-line rounded-mg-md hover:border-mg-ink transition-colors mg-press">
                     Iniciar Sesión
                   </a>
-                  <a href="/register" className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-700 text-white rounded-xl hover:from-emerald-600 hover:to-emerald-800 transition-all shadow-lg hover:shadow-xl font-bold">
+                  <a href="/register" className="px-5 py-2.5 bg-mg-pitch text-mg-on-pitch rounded-mg-md hover:bg-mg-pitch-deep transition-colors mg-press font-bold">
                     Registrarse
                   </a>
                 </div>
@@ -224,21 +224,24 @@ export const Layout = ({ children }: LayoutProps) => {
               {canUseAssistant && (
                 <button
                   onClick={() => setAssistantOpen(true)}
-                  className="p-2 text-mg-pitch-deep hover:bg-emerald-50 rounded-xl transition-all"
+                  className="h-10 w-10 inline-flex items-center justify-center text-mg-pitch-deep rounded-full mg-press"
                   aria-label="Abrir asistente"
                 >
                   <Sparkles className="h-6 w-6" aria-hidden="true" />
                 </button>
               )}
+              {/* Con sesión, el menú se abre desde "Más" en la barra de abajo */}
+              {!profile && (
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 aria-expanded={mobileMenuOpen}
                 aria-controls="mobile-menu"
                 aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
-                className="p-2 text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all"
+                className="h-10 w-10 inline-flex items-center justify-center text-mg-ink rounded-full mg-press"
               >
                 {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
               </button>
+              )}
             </div>
           </div>
 
@@ -333,17 +336,17 @@ export const Layout = ({ children }: LayoutProps) => {
         {children}
       </main>
 
-      <footer className="bg-gradient-to-r from-gray-900 to-gray-800 border-t border-gray-700 mt-20">
+      <footer className="bg-mg-navy mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="text-center">
             <div className="flex justify-center items-center gap-3 mb-4">
-              <div className="p-2 bg-gradient-to-br from-emerald-500 to-emerald-700 rounded-xl">
+              <div>
                 <img src="/logo-mediogol.png" alt="Mediogol" className="h-8 w-auto" />
               </div>
               <p className="text-2xl font-black text-white">Mediogol</p>
             </div>
             <p className="text-gray-400 font-medium">Gestión profesional de campeonatos deportivos</p>
-            <a href="/organizar" className="inline-flex items-center gap-2 mt-4 min-h-[44px] px-4 rounded-xl border border-gray-600 text-white font-bold hover:bg-gray-700">
+            <a href="/organizar" className="inline-flex items-center gap-2 mt-4 min-h-[44px] px-4 rounded-mg-md border border-white/25 text-white font-bold hover:bg-white/10">
               <Flag className="h-4 w-4" aria-hidden="true" />
               ¿Organizas una liga? Súmala a MedioGol
             </a>
