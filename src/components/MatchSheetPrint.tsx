@@ -68,7 +68,7 @@ export const MatchSheetPrint = ({ ctx }: { ctx: MatchSheetContext }) => {
     <article
       className="match-sheet"
       aria-label={`Papeleta ${ctx.code}`}
-      style={{ position: 'relative', width: '210mm', height: '297mm', boxSizing: 'border-box', padding: '30px 40px', background: '#fff', color: INK, fontFamily: 'Manrope, system-ui, sans-serif', display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden' }}
+      style={{ position: 'relative', width: '210mm', height: '297mm', boxSizing: 'border-box', padding: '30px 40px', background: '#fff', color: INK, fontFamily: 'Archivo, system-ui, sans-serif', display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden' }}
     >
       <span aria-hidden="true" style={{ ...corner, left: 16, top: 16 }} />
       <span aria-hidden="true" style={{ ...corner, right: 16, top: 16 }} />
