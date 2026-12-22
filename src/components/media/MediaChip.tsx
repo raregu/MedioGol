@@ -62,7 +62,7 @@ export const MediaChip = ({ matchId, playoffId, preview, title, subtitle, varian
         <button
           type="button"
           onClick={() => setOpen(canUpload && !n ? 'upload' : 'view')}
-          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50 text-sm font-medium ${className}`}
+          className={`mg-press inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-mg-md border border-mg-line text-mg-ink bg-mg-surface hover:border-mg-pitch text-sm font-semibold ${className}`}
           aria-label={`${label} de ${title}`}
         >
           {thumbs.length > 0 ? <span className="flex -space-x-1.5" aria-hidden="true">{thumbs}</span> : <Camera className="h-4 w-4" aria-hidden="true" />}
