@@ -8,7 +8,6 @@ export const HomeHero = ({ leagues }: { leagues: LeagueSummary[] }) => (
       <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-mg-navy to-transparent" />
     </div>
     <div className="relative px-5 sm:px-8 md:px-10 py-10 md:py-12 md:max-w-[66%]">
-      <p className="mg-label text-mg-on-navy-muted mb-2">Ligas · Series · Campeonatos</p>
       <h1
         id="home-hero-title"
         className="font-display font-extrabold uppercase text-[44px] leading-[42px] sm:text-[56px] sm:leading-[54px] tracking-[0.01em] mb-3"
