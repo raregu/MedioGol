@@ -4,7 +4,7 @@
 
 /* MedioGol Design System — tema Día */
 :root {
-  --mg-surface-000: #f3f5f2;
+  --mg-surface-000: #ffffff;
   --mg-surface-100: #ffffff;
   --mg-surface-200: #eef2ee;
   --mg-line: #dce3de;
@@ -28,9 +28,62 @@
   --mg-focus: #0f2340;
 }
 
+/* Base para celular (skill mobile-native): sin destello al tocar, sin zoom en inputs, toques inmediatos */
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    font-family: Archivo, system-ui, sans-serif;
+    font-stretch: 100%;
+  }
+  body {
+    @apply bg-mg-bg text-mg-ink;
+  }
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+  button,
+  [role='button'],
+  [role='tab'] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 @layer components {
+  /* Etiqueta pequeña en minúscula normal (antes: mayúsculas espaciadas) */
   .mg-label {
-    @apply text-xs font-extrabold uppercase tracking-[0.08em];
+    @apply text-[13px] font-semibold;
+  }
+  /* Presión: respuesta inmediata al tocar (emil-design-eng) */
+  .mg-press {
+    transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .mg-press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  /* Afiche del próximo partido: verde cancha con franjas de corte de pasto */
+  .mg-poster {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--mg-pitch-deep);
+    color: #fff;
+  }
+  .mg-poster::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 36px, transparent 36px 72px);
+    pointer-events: none;
   }
   .mg-num {
     @apply font-display;
@@ -69,5 +122,23 @@
 
   .animate-slideUp {
     animation: slideUp 0.3s ease-out;
+  }
+}
+
+/* Titulares y números: Archivo angosto. Los títulos ya no van en mayúsculas forzadas. */
+.font-display,
+.mg-num {
+  font-stretch: 72%;
+}
+.font-display.uppercase {
+  text-transform: none;
+  letter-spacing: -0.005em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-press,
+  .mg-press:active {
+    transition: none;
+    transform: none;
   }
 }
