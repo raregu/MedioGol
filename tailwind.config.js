@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 // Tokens del MedioGol Design System (valores en src/index.css, :root)
 export default {
+  // hover solo en dispositivos con puntero (en el celular el hover queda pegado tras tocar)
+  future: { hoverOnlyWhenSupported: true },
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
@@ -31,8 +33,9 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Manrope', 'system-ui', 'sans-serif'],
-        display: ['"Barlow Condensed"', '"Arial Narrow"', 'sans-serif'],
+        sans: ['Archivo', 'system-ui', 'sans-serif'],
+        // Mismo Archivo, angosto (font-stretch en index.css): titulares, marcadores y fechas
+        display: ['Archivo', '"Arial Narrow"', 'sans-serif'],
       },
       borderRadius: {
         'mg-sm': '6px',
@@ -40,7 +43,8 @@ export default {
         'mg-lg': '16px',
       },
       boxShadow: {
-        'mg-card': '0 1px 2px rgba(12,26,46,0.06), 0 6px 20px rgba(12,26,46,0.06)',
+        // Sin sombras difusas: las tarjetas se separan con una línea fina
+        'mg-card': '0 0 0 1px var(--mg-line)',
       },
     },
   },
