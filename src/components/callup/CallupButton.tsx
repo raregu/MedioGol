@@ -16,9 +16,11 @@ interface Props {
   className?: string;
   /** Versión chica para el pie de los cuadros de playoffs */
   compact?: boolean;
+  /** Si ya sabemos de qué equipo es (Inicio "Mi equipo"), abre la lista de ese equipo sin preguntar */
+  mine?: string | null;
 }
 
-export const CallupButton = ({ matchId, playoffId, home, away, className = '', compact = false }: Props) => {
+export const CallupButton = ({ matchId, playoffId, home, away, className = '', compact = false, mine = null }: Props) => {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export const CallupButton = ({ matchId, playoffId, home, away, className = '', c
     setBusy(null);
     if (err || !data) {
       setError(playErrorText(err, 'No pudimos abrir la lista. Intenta de nuevo.'));
+      setOpen(true);
       return;
     }
     window.history.pushState({}, '', `/c/${data}`);
@@ -54,9 +57,15 @@ export const CallupButton = ({ matchId, playoffId, home, away, className = '', c
     );
   }
   if (!open) {
+    const direct = mine && (mine === home.id || mine === away.id) ? mine : null;
     return (
-      <button type="button" onClick={() => setOpen(true)} className={`${btn} border border-mg-pitch text-mg-pitch-deep bg-mg-surface ${className}`}>
-        <ClipboardList className="h-4 w-4" aria-hidden="true" /> Armar lista
+      <button
+        type="button"
+        disabled={!!busy}
+        onClick={() => (direct ? start(direct) : setOpen(true))}
+        className={`${btn} border border-mg-pitch text-mg-pitch-deep bg-mg-surface disabled:opacity-60 ${className}`}
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ClipboardList className="h-4 w-4" aria-hidden="true" />} Armar lista
       </button>
     );
   }
