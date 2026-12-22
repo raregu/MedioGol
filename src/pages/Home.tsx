@@ -21,6 +21,9 @@ import { NextPlayCard } from '../components/playgroups/NextPlayCard';
 import { useFollows } from '../hooks/useFollows';
 import { useHomeView } from '../hooks/useHomeView';
 import { HomeChampionship } from '../types/home';
+import { HomeSearch } from '../components/HomeSearch';
+import { MyTeamHub } from '../components/home/MyTeamHub';
+import { useMyTeamsHome } from '../hooks/useMyTeamsHome';
 
 /**
  * Inicio. Pensado para miles de visitas:
@@ -38,6 +41,10 @@ export const Home = () => {
   const career = usePlayerCareer(profile?.id);
   const [teamFor, setTeamFor] = useState<HomeChampionship | null>(null);
   const onboarding = useAdminOnboarding();
+  // Jugadores con equipo en una serie activa: su equipo primero (ver MyTeamHub)
+  const myTeams = useMyTeamsHome(profile?.id);
+  const hubReady = !!profile && myTeams.status === 'ready' && myTeams.teams.length > 0;
+  const hubPending = !!profile && (myTeams.status === 'loading' || myTeams.status === 'idle');
 
   // Visitantes y usuarios sin rol de administración ven la invitación a organizar
   const canAskOrganizer = !profile || profile.role === 'usuario' || profile.role === 'capitan';
@@ -45,10 +52,44 @@ export const Home = () => {
   const canAskPlayer = !profile || !career;
   const canCreateTeam = (c: HomeChampionship) => !!profile && (profile.role === 'admin_sistema' || c.admin_id === profile.id);
 
+  if (hubPending) {
+    return (
+      <Layout>
+        <div className="max-w-3xl mx-auto space-y-4" role="status" aria-label="Cargando tu equipo">
+          <div className="h-11 w-56 rounded-full bg-mg-surface-2" />
+          <div className="h-[300px] -mx-4 sm:-mx-6 md:mx-0 md:rounded-mg-lg bg-mg-surface-2" />
+          <div className="h-32 rounded-mg-lg bg-mg-surface-2" />
+        </div>
+      </Layout>
+    );
+  }
+
+  if (hubReady && profile) {
+    return (
+      <Layout>
+        <div className="space-y-8">
+          {onboarding.enabled && onboarding.data && (
+            <AdminOnboardingCard status={onboarding.data} onHide={() => onboarding.setHidden(true)} saving={onboarding.saving} />
+          )}
+          <MyTeamHub teams={myTeams.teams} profileId={profile.id} />
+          <div className="max-w-3xl mx-auto">
+            <NextPlayCard />
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
   return (
     <Layout>
       <div className="space-y-10 font-sans text-mg-ink">
-        <HomeHero leagues={data?.leagues ?? []} />
+        {profile ? (
+          <div className="max-w-2xl">
+            <HomeSearch />
+          </div>
+        ) : (
+          <HomeHero leagues={data?.leagues ?? []} />
+        )}
 
         {onboarding.enabled && onboarding.data && (
           <AdminOnboardingCard status={onboarding.data} onHide={() => onboarding.setHidden(true)} saving={onboarding.saving} />
