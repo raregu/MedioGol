@@ -43,7 +43,7 @@ export const MediaChip = ({ matchId, playoffId, preview, title, subtitle, varian
           >
             <span className="inline-flex items-center gap-1.5">
               <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-              {n ? label : 'Fotos y videos'}
+              <span className="whitespace-nowrap">{n ? `Fotos · ${n}` : 'Fotos'}</span>
             </span>
             {thumbs.length > 0 && <span className="flex -space-x-1.5" aria-hidden="true">{thumbs}</span>}
           </button>
