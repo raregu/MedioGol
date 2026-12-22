@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import type { PlayoffMatch, PlayoffRound, Championship } from '../types/database';
 import { TeamLogo } from './league/LeaguePlayoffs';
 import { MediaChip } from './media/MediaChip';
+import { shortTeamName } from '../utils/teamName';
 import { useMediaPreview } from '../hooks/useMediaPreview';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -61,7 +62,9 @@ const Leg = ({
       >
         <span className="flex items-center gap-2 min-w-0">
           <TeamLogo name={name} url={team?.logo_url} known={!!team} size={24} />
-          <span className="truncate text-sm">{name}</span>
+          <span className="line-clamp-2 break-words leading-tight text-sm" title={name}>
+            {team ? shortTeamName(name) : name}
+          </span>
         </span>
         {done && (
           <span className="mg-num text-base font-extrabold whitespace-nowrap text-mg-ink">
