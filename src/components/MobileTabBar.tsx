@@ -21,8 +21,11 @@ export const MobileTabBar = ({ profile, menuOpen, onToggleMenu, pendingInvitatio
   const isOrganizer = profile?.role === 'admin_sistema' || profile?.role === 'admin_campeonato';
 
   const items: Item[] = [
-    { href: '/', label: 'Inicio', icon: Home, match: (p) => p === '/' },
-    { href: '/leagues', label: 'Ligas', icon: Layers, match: (p) => p === '/leagues' || p.startsWith('/league/') },
+    // "Solo esta liga": Inicio lleva a su liga
+    profile?.home_mode === 'league' && profile.home_league_id
+      ? { href: `/league/${profile.home_league_id}`, label: 'Mi liga', icon: Home, match: (p) => p === `/league/${profile.home_league_id}` }
+      : { href: '/', label: 'Inicio', icon: Home, match: (p) => p === '/' },
+    { href: '/leagues', label: 'Ligas', icon: Layers, match: (p) => p === '/leagues' || (p.startsWith('/league/') && !p.endsWith(`/${profile?.home_league_id}`)) },
     { href: '/search', label: 'Buscar', icon: Search },
   ];
   if (!profile) {
