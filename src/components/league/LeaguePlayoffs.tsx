@@ -285,8 +285,9 @@ export const LeaguePlayoffsView = ({ series, rows }: { series: Championship[]; r
                   </a>
                 )}
               </header>
-              <div className="overflow-x-auto">
-                <div className="grid gap-3 p-3 min-w-[540px]" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}>
+              {/* Celular: fases hacia abajo (cuartos, semifinal, final). Desde md: cuadro de izquierda a derecha */}
+              <div className="md:overflow-x-auto">
+                <div className="flex flex-col gap-5 p-3 md:grid md:gap-3 md:min-w-[540px]" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(0, 1fr))` }}>
                   {rounds.map((r) => {
                     const ms = list
                       .filter((m) => m.round === r.id)
@@ -294,7 +295,7 @@ export const LeaguePlayoffsView = ({ series, rows }: { series: Championship[]; r
                       .sort((a, b) => a.match_number - b.match_number || Number(a.leg === 'second_leg') - Number(b.leg === 'second_leg'));
                     return (
                       <div key={r.id} className="flex flex-col">
-                        <p className="text-[11px] font-black uppercase tracking-wider text-gray-500 mb-2">{r.label}</p>
+                        <p className="font-display text-[22px] font-extrabold text-mg-ink md:font-sans md:![font-stretch:100%] md:text-[11px] md:font-black md:uppercase md:tracking-wider md:text-mg-muted mb-2">{r.label}</p>
                         <div className="flex-1 flex flex-col justify-around gap-2">
                           {ms.map((m) => (
                             <MatchBox
