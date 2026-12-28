@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FollowLeagueButton } from '../components/follow/FollowLeagueButton';
 import { HomeLeagueBar } from '../components/league/HomeLeagueBar';
+import { RegisterGate } from '../components/auth/RegisterGate';
 import { Layout } from '../components/Layout';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -322,6 +323,7 @@ export const LeagueDetail = () => {
           </nav>
         </section>
 
+        <RegisterGate leagueId={league.id} leagueName={league.name}>
         <LeagueWall leagueId={league.id} canManage={canManage} />
 
         {tab === 'playoffs' && inPlayoffs && <LeaguePlayoffs series={series} />}
@@ -653,6 +655,7 @@ export const LeagueDetail = () => {
             </a>
           </p>
         )}
+        </RegisterGate>
       </div>
 
       <LeagueChat

@@ -3,6 +3,7 @@ import { FollowButton } from '../components/follow/FollowButton';
 import { LeagueNoticeBar } from '../components/league/LeagueNoticeBar';
 import { useLeagueNotice } from '../hooks/useLeaguePosts';
 import { Layout } from '../components/Layout';
+import { RegisterGate } from '../components/auth/RegisterGate';
 import { supabase } from '../lib/supabase';
 import { Championship, Match, Team, TeamStanding, PlayoffConfig, PlayoffMatch, Advertisement, Sponsor, League } from '../types/database';
 import { Trophy, Calendar, MapPin, Users, Target, AlertCircle, Phone, FileText, CreditCard as Edit, Shield, Award, AlertTriangle, Eye, Trash2, Zap, Plus, BarChart2, Image, Wallet, FileSpreadsheet } from 'lucide-react';
@@ -644,6 +645,7 @@ export const ChampionshipDetail = () => {
           </nav>
         </section>
 
+        <RegisterGate leagueId={championship.league_id ?? null} leagueName={league?.name ?? championship.name}>
         {canPayments && !isAdmin && (
           <div className="bg-white rounded-lg shadow-md p-4">
             <a
@@ -1396,6 +1398,7 @@ export const ChampionshipDetail = () => {
             )}
           </div>
         </div>
+        </RegisterGate>
       </div>
 
       {showMatchDetailsModal && selectedMatch && (

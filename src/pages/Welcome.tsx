@@ -83,6 +83,14 @@ export const Welcome = () => {
     if (found) setChosen(found);
   }, [leagues, leagueId]);
 
+  // Viene de "Crear cuenta gratis" en una liga (?liga=…&paso=2): la liga ya está elegida, parte en el paso 2
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (jumped.current || !chosen || params.current.get('paso') !== '2') return;
+    jumped.current = true;
+    setStep(1);
+  }, [chosen]);
+
   // Mueve el foco al título de cada paso (lectores de pantalla y teclado)
   useEffect(() => {
     headingRef.current?.focus();
