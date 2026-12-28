@@ -24,6 +24,8 @@ import { HomeChampionship } from '../types/home';
 import { HomeSearch } from '../components/HomeSearch';
 import { MyTeamHub } from '../components/home/MyTeamHub';
 import { useMyTeamsHome } from '../hooks/useMyTeamsHome';
+import { useHomeRedirect } from '../hooks/useHomeRedirect';
+import { Crest } from '../components/home/MyTeamHub';
 
 /**
  * Inicio. Pensado para miles de visitas:
@@ -44,7 +46,22 @@ export const Home = () => {
   // Jugadores con equipo en una serie activa: su equipo primero (ver MyTeamHub)
   const myTeams = useMyTeamsHome(profile?.id);
   const hubReady = !!profile && myTeams.status === 'ready' && myTeams.teams.length > 0;
-  const hubPending = !!profile && (myTeams.status === 'loading' || myTeams.status === 'idle');
+  const redirect = useHomeRedirect(profile);
+  const hubPending = !!profile && (redirect.checking || myTeams.status === 'loading' || myTeams.status === 'idle');
+
+  // Su liga terminó la temporada: le recordamos que puede elegir otra
+  const endedBanner = redirect.ended && (
+    <section aria-label="Tu liga terminó la temporada" className="max-w-3xl mx-auto rounded-mg-lg border border-mg-line p-4 sm:p-5 flex flex-wrap items-center gap-4">
+      <Crest name={redirect.ended.name} logo={redirect.ended.logo_url} size={40} />
+      <div className="flex-1 min-w-[200px]">
+        <p className="font-bold text-[16px]">{redirect.ended.name} terminó la temporada</p>
+        <p className="text-[14px] text-mg-muted">¿Este semestre juegas en otra liga? Elígela y entras directo a ella.</p>
+      </div>
+      <a href="/bienvenida?cambiar=1" className="mg-press inline-flex items-center min-h-[44px] px-4 rounded-mg-md bg-mg-pitch text-mg-on-pitch font-bold">
+        Cambiar mi liga
+      </a>
+    </section>
+  );
 
   // Visitantes y usuarios sin rol de administración ven la invitación a organizar
   const canAskOrganizer = !profile || profile.role === 'usuario' || profile.role === 'capitan';
@@ -71,6 +88,7 @@ export const Home = () => {
           {onboarding.enabled && onboarding.data && (
             <AdminOnboardingCard status={onboarding.data} onHide={() => onboarding.setHidden(true)} saving={onboarding.saving} />
           )}
+          {endedBanner}
           <MyTeamHub teams={myTeams.teams} profileId={profile.id} />
           <div className="max-w-3xl mx-auto">
             <NextPlayCard />
@@ -83,6 +101,7 @@ export const Home = () => {
   return (
     <Layout>
       <div className="space-y-10 font-sans text-mg-ink">
+        {endedBanner}
         {profile ? (
           <div className="max-w-2xl">
             <HomeSearch />

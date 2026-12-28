@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FollowLeagueButton } from '../components/follow/FollowLeagueButton';
+import { HomeLeagueBar } from '../components/league/HomeLeagueBar';
 import { Layout } from '../components/Layout';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -225,6 +226,7 @@ export const LeagueDetail = () => {
   return (
     <Layout>
       <div className="space-y-6">
+        <HomeLeagueBar leagueId={league.id} leagueName={league.name} />
         <section className="bg-emerald-950 text-white rounded-2xl shadow-lg overflow-hidden">
           <div className="p-6 flex flex-wrap items-center gap-5">
             {league.logo_url ? (

@@ -2,13 +2,20 @@ import { createContext, useContext, useEffect, useRef, useState, ReactNode } fro
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types/database';
+import { HomeMode, saveHomePreference, takePendingHome } from '../utils/homePreference';
 
 interface AuthContextType {
   user: User | null;
   profile: Profile | null;
   session: Session | null;
   loading: boolean;
-  signUp: (email: string, password: string, fullName: string, options?: { organizer?: boolean }) => Promise<void>;
+  /** Devuelve la sesión si la cuenta quedó activa de inmediato (null si debe confirmar el correo). */
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string,
+    options?: { organizer?: boolean; homeLeagueId?: string; homeMode?: HomeMode }
+  ) => Promise<Session | null>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Vuelve a leer el perfil y renueva la sesión (por ejemplo, después de un cambio de rol). */
@@ -101,6 +108,23 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   // Quien se registró como organizador pero no tenía sesión al registrarse (confirmación por correo)
   // se activa la primera vez que entra. Una sola vez por carga.
   const organizerActivation = useRef(false);
+
+  // Registro guiado con confirmación por correo: la liga elegida se guarda al primer ingreso.
+  const homeApplied = useRef(false);
+  useEffect(() => {
+    if (!user || !profile || homeApplied.current || profile.onboarded_at) return;
+    const meta = user.user_metadata ?? {};
+    const pending =
+      takePendingHome() ??
+      (meta.home_league_id ? { leagueId: String(meta.home_league_id), mode: meta.home_mode === 'all' ? ('all' as const) : ('league' as const) } : null);
+    if (!pending) return;
+    homeApplied.current = true;
+    saveHomePreference(pending.leagueId, pending.mode).then(async ({ error }) => {
+      if (error) return console.error('set_home_preference', error);
+      setProfile(await fetchProfile(user.id));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, profile?.onboarded_at]);
   useEffect(() => {
     if (!user || !profile || organizerActivation.current) return;
     if (user.user_metadata?.organizer_signup && profile.role === 'usuario') {
@@ -110,12 +134,24 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, profile?.role]);
 
-  const signUp = async (email: string, password: string, fullName: string, options?: { organizer?: boolean }) => {
+  const signUp = async (
+    email: string,
+    password: string,
+    fullName: string,
+    options?: { organizer?: boolean; homeLeagueId?: string; homeMode?: HomeMode }
+  ) => {
     const organizer = !!options?.organizer;
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName, organizer_signup: organizer } },
+      options: {
+        data: {
+          full_name: fullName,
+          organizer_signup: organizer,
+          // Registro guiado: liga elegida, se aplica al primer ingreso si hay que confirmar el correo
+          ...(options?.homeLeagueId ? { home_league_id: options.homeLeagueId, home_mode: options.homeMode ?? 'league' } : {}),
+        },
+      },
     });
 
     if (error) throw error;
@@ -136,6 +172,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         await activateOrganizer();
       }
     }
+    if (data.session) homeApplied.current = true;
+    return data.session;
   };
 
   const signIn = async (email: string, password: string) => {

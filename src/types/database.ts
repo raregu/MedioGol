@@ -75,6 +75,10 @@ export interface Profile {
   fecha_primer_partido?: string;
   /** Vista del Inicio elegida por el usuario (migración 20261103120000). null = automática */
   home_view?: 'following' | 'all' | null;
+  /** Registro guiado (migración 20261228120000): liga de inicio y si entra directo a ella */
+  home_league_id?: string | null;
+  home_mode?: 'league' | 'all' | null;
+  onboarded_at?: string | null;
 }
 
 export interface PlayerCredential {

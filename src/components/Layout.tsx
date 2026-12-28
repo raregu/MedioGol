@@ -276,6 +276,10 @@ export const Layout = ({ children }: LayoutProps) => {
                       <Users className="h-5 w-5" />
                       Mis Equipos
                     </a>
+                    <a href="/bienvenida?cambiar=1" className="text-gray-700 hover:text-emerald-600 py-2 flex items-center gap-2">
+                      <Layers className="h-5 w-5" aria-hidden="true" />
+                      Cambiar mi liga
+                    </a>
                     <a href="/grupos" className="text-gray-700 hover:text-emerald-600 py-2 flex items-center gap-2">
                       <CalendarClock className="h-5 w-5" aria-hidden="true" />
                       Grupos fijos
