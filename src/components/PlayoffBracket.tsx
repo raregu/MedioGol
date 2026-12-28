@@ -212,11 +212,12 @@ export default function PlayoffBracket({ championship, onMatchClick }: PlayoffBr
         </div>
       )}
 
-      <div className="overflow-x-auto -mx-1 px-1 pb-2">
-        <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(240px, 1fr))` }}>
+      {/* Celular: fases hacia abajo. Desde md: cuadro de izquierda a derecha */}
+      <div className="md:overflow-x-auto -mx-1 px-1 pb-2">
+        <div className="flex flex-col gap-6 md:grid md:gap-4" style={{ gridTemplateColumns: `repeat(${rounds.length}, minmax(240px, 1fr))` }}>
           {rounds.map((r) => (
             <div key={r} className="flex flex-col">
-              <p className="text-[11px] font-black uppercase tracking-wider text-mg-muted mb-2">{ROUND_NAME[r]}</p>
+              <p className="font-display text-[22px] font-extrabold text-mg-ink md:font-sans md:![font-stretch:100%] md:text-[11px] md:font-black md:uppercase md:tracking-wider md:text-mg-muted mb-2">{ROUND_NAME[r]}</p>
               <div className="flex-1 flex flex-col justify-around gap-3">{ties(r).map(({ num, legs }) => renderTie(r, num, legs))}</div>
             </div>
           ))}
