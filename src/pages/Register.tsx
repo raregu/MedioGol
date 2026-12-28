@@ -4,6 +4,7 @@ import { Layout } from '../components/Layout';
 import { safeNext, withNext } from '../utils/safeNext';
 import { Trophy, Mail, Lock, User, AlertCircle, Flag, Users } from 'lucide-react';
 import { FREE_PLAN } from '../hooks/useOrganizerPlan';
+import { Welcome } from './Welcome';
 
 type AccountType = 'player' | 'organizer';
 
@@ -19,6 +20,9 @@ export const Register = () => {
     new URLSearchParams(window.location.search).get('organizador') === '1' ? 'organizer' : 'player'
   );
   const isOrganizer = accountType === 'organizer';
+
+  // Jugadores: registro guiado (liga → solo esta u otras → cuenta). Organizadores: este formulario.
+  if (!isOrganizer) return <Welcome />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
