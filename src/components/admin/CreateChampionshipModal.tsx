@@ -8,16 +8,19 @@ import { invalidateOrganizerPlan, useOrganizerPlan } from '../../hooks/useOrgani
 interface CreateChampionshipModalProps {
   onClose: () => void;
   onSuccess: () => void;
+  /** Crear la serie dentro de esta liga (desde la liga): no se elige liga */
+  fixedLeague?: { id: string; name: string } | null;
 }
 
-export const CreateChampionshipModal = ({ onClose, onSuccess }: CreateChampionshipModalProps) => {
+export const CreateChampionshipModal = ({ onClose, onSuccess, fixedLeague }: CreateChampionshipModalProps) => {
   const { profile } = useAuth();
   const [formData, setFormData] = useState({
     name: '',
     sport: '',
     venue: '',
     description: '',
-    status: 'draft' as 'draft' | 'active' | 'finished',
+    // Una serie creada desde su liga queda visible de inmediato
+    status: (fixedLeague ? 'active' : 'draft') as 'draft' | 'active' | 'finished',
     start_date: '',
     end_date: '',
     location: '',
@@ -32,11 +35,15 @@ export const CreateChampionshipModal = ({ onClose, onSuccess }: CreateChampionsh
   // Liga a la que pertenece (serie). En plan Gratis es obligatoria.
   const { isFree } = useOrganizerPlan();
   const [myLeagues, setMyLeagues] = useState<{ id: string; name: string }[] | null>(null);
-  const [leagueId, setLeagueId] = useState('');
+  const [leagueId, setLeagueId] = useState(fixedLeague?.id ?? '');
   const [seriesName, setSeriesName] = useState('');
 
   useEffect(() => {
     if (!profile?.id) return;
+    if (fixedLeague) {
+      setMyLeagues([fixedLeague]);
+      return;
+    }
     let active = true;
     supabase
       .from('leagues')
@@ -53,7 +60,7 @@ export const CreateChampionshipModal = ({ onClose, onSuccess }: CreateChampionsh
     return () => {
       active = false;
     };
-  }, [profile?.id]);
+  }, [profile?.id, fixedLeague]);
 
   const mustPickLeague = isFree;
   const noLeagueYet = mustPickLeague && myLeagues !== null && myLeagues.length === 0;
@@ -163,7 +170,7 @@ export const CreateChampionshipModal = ({ onClose, onSuccess }: CreateChampionsh
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
       <div className="bg-white rounded-xl shadow-2xl max-w-3xl w-full my-8">
         <div className="border-b px-6 py-4 flex items-center justify-between sticky top-0 bg-white z-10 rounded-t-xl">
-          <h2 className="text-2xl font-bold text-gray-900">Crear Campeonato</h2>
+          <h2 className="text-2xl font-bold text-gray-900">{fixedLeague ? `Nueva serie de ${fixedLeague.name}` : 'Crear Campeonato'}</h2>
           <button
             onClick={onClose}
             className="text-gray-500 hover:text-gray-700 transition-colors"
@@ -181,13 +188,13 @@ export const CreateChampionshipModal = ({ onClose, onSuccess }: CreateChampionsh
                 <p>Con el plan Gratis publicas una liga y cada campeonato o categoría se agrega como una serie de esa liga.</p>
               </div>
             </div>
-            <a href="/leagues" className="inline-flex items-center gap-2 px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium">
+            <a href="/leagues?crear=1" className="inline-flex items-center gap-2 px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium">
               Crear mi liga
             </a>
           </div>
         ) : (
         <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {myLeagues && myLeagues.length > 0 && (
+          {!fixedLeague && myLeagues && myLeagues.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
               <div>
                 <label htmlFor="champ-league" className="block text-sm font-medium text-gray-700 mb-2">
@@ -244,14 +251,14 @@ export const CreateChampionshipModal = ({ onClose, onSuccess }: CreateChampionsh
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Nombre del Campeonato *
+                {fixedLeague ? 'Nombre de la serie *' : 'Nombre del Campeonato *'}
               </label>
               <input
                 type="text"
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Ej: Liga de Verano 2024"
+                placeholder={fixedLeague ? 'Ej: Primera, Senior, Sub-15' : 'Ej: Liga de Verano 2024'}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
               />
             </div>
@@ -455,7 +462,7 @@ export const CreateChampionshipModal = ({ onClose, onSuccess }: CreateChampionsh
               disabled={loading}
               className="flex-1 px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? 'Creando...' : 'Crear Campeonato'}
+              {loading ? 'Creando...' : fixedLeague ? 'Crear serie' : 'Crear Campeonato'}
             </button>
           </div>
         </form>

@@ -38,6 +38,15 @@ export const Leagues = () => {
   const { leagueLimitReached } = useOrganizerPlan();
   // Plan Gratis: una liga. El servidor lo valida igual; aquí se evita el intento.
   const canCreate = !!profile && ['admin_sistema', 'admin_campeonato'].includes(profile.role) && !leagueLimitReached;
+  // Viene de "Crear campeonato" sin liga (?crear=1): abre directo "Crear liga"
+  useEffect(() => {
+    if (!canCreate) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('crear')) return;
+    url.searchParams.delete('crear');
+    window.history.replaceState({}, '', url.toString());
+    setShowCreate(true);
+  }, [canCreate]);
 
   useEffect(() => {
     const id = ++req.current;
@@ -137,7 +146,7 @@ export const Leagues = () => {
           onSaved={(id) => {
             invalidateOrganizerPlan();
             setShowCreate(false);
-            window.history.pushState({}, '', `/league/${id}`);
+            window.history.pushState({}, '', `/league/${id}?nueva-serie=1`);
           }}
         />
       )}
