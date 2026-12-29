@@ -5,12 +5,21 @@ import { X, Plus, AlertTriangle, CheckCircle } from 'lucide-react';
 interface Player {
   id: string;
   full_name: string;
+  team_id: string;
+}
+
+interface TeamOption {
+  id: string;
+  name: string;
 }
 
 interface Sanction {
   id: string;
   championship_id: string;
-  player_id: string;
+  player_id: string | null;
+  player_name?: string | null;
+  team_id?: string | null;
+  rounds_served?: number;
   match_id?: string;
   type: string;
   reason: string;
@@ -20,8 +29,11 @@ interface Sanction {
   created_at: string;
   player_profiles: {
     full_name: string;
-  };
+  } | null;
+  team?: { name: string } | null;
 }
+
+const NO_ACCOUNT = '__sin_cuenta__';
 
 interface SanctionsManagementModalProps {
   championshipId: string;
@@ -38,15 +50,19 @@ export const SanctionsManagementModal = ({
 }: SanctionsManagementModalProps) => {
   const [sanctions, setSanctions] = useState<Sanction[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [teams, setTeams] = useState<TeamOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [newSanction, setNewSanction] = useState({
     player_id: '',
+    player_name: '',
+    team_id: '',
     type: 'suspension',
     reason: '',
     rounds_suspended: 1,
+    rounds_served: 0,
     start_date: '',
     end_date: '',
   });
@@ -57,23 +73,38 @@ export const SanctionsManagementModal = ({
 
   const fetchData = async () => {
     try {
-      const [sanctionsRes, playersRes] = await Promise.all([
+      const [sanctionsRes, teamsRes] = await Promise.all([
         supabase
           .from('sanctions')
-          .select('*, player_profiles(full_name)')
+          .select('*, player_profiles(full_name), team:team_id(name)')
           .eq('championship_id', championshipId)
           .order('created_at', { ascending: false }),
-        supabase
-          .from('player_profiles')
-          .select('id, full_name')
+        supabase.from('teams').select('id, name').eq('championship_id', championshipId).order('name'),
       ]);
 
       if (sanctionsRes.data) {
         setSanctions(sanctionsRes.data as any);
       }
 
-      if (playersRes.data) {
-        setPlayers(playersRes.data as any);
+      // Solo los jugadores de los planteles de esta serie (no todos los perfiles de la plataforma)
+      const teamRows = (teamsRes.data || []) as TeamOption[];
+      setTeams(teamRows);
+      if (teamRows.length > 0) {
+        const { data: roster } = await supabase
+          .from('team_players')
+          .select('team_id, player_profiles(id, full_name)')
+          .in('team_id', teamRows.map((t) => t.id))
+          .eq('is_active', true);
+        const seen = new Set<string>();
+        const list: Player[] = [];
+        for (const row of (roster || []) as any[]) {
+          const pp = row.player_profiles;
+          if (!pp || seen.has(pp.id)) continue;
+          seen.add(pp.id);
+          list.push({ id: pp.id, full_name: pp.full_name, team_id: row.team_id });
+        }
+        list.sort((a, b) => a.full_name.localeCompare(b.full_name, 'es'));
+        setPlayers(list);
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -87,15 +118,24 @@ export const SanctionsManagementModal = ({
     setSubmitting(true);
 
     try {
+      const withoutAccount = newSanction.player_id === NO_ACCOUNT;
+      if (withoutAccount && newSanction.player_name.trim().length < 2) {
+        alert('Escribe el nombre del jugador');
+        setSubmitting(false);
+        return;
+      }
       const insertData: any = {
         championship_id: championshipId,
-        player_id: newSanction.player_id,
+        player_id: withoutAccount ? null : newSanction.player_id,
+        player_name: withoutAccount ? newSanction.player_name.trim() : null,
+        team_id: newSanction.team_id || null,
         type: newSanction.type,
         reason: newSanction.reason,
       };
 
       if (newSanction.type === 'suspension' && newSanction.rounds_suspended) {
         insertData.rounds_suspended = newSanction.rounds_suspended;
+        insertData.rounds_served = Math.min(Math.max(newSanction.rounds_served || 0, 0), newSanction.rounds_suspended);
       }
 
       if (newSanction.start_date) {
@@ -113,9 +153,12 @@ export const SanctionsManagementModal = ({
       setShowAddForm(false);
       setNewSanction({
         player_id: '',
+        player_name: '',
+        team_id: '',
         type: 'suspension',
         reason: '',
         rounds_suspended: 1,
+        rounds_served: 0,
         start_date: '',
         end_date: '',
       });
@@ -207,21 +250,57 @@ export const SanctionsManagementModal = ({
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Equipo
+                </label>
+                <select
+                  value={newSanction.team_id}
+                  onChange={(e) => setNewSanction({ ...newSanction, team_id: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                >
+                  <option value="">Sin equipo en esta serie</option>
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
                   Jugador
                 </label>
                 <select
                   value={newSanction.player_id}
-                  onChange={(e) => setNewSanction({ ...newSanction, player_id: e.target.value })}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    const p = players.find((x) => x.id === id);
+                    setNewSanction({ ...newSanction, player_id: id, team_id: p ? p.team_id : newSanction.team_id });
+                  }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
                   required
                 >
                   <option value="">Seleccionar jugador</option>
-                  {players.map((player) => (
-                    <option key={player.id} value={player.id}>
-                      {player.full_name}
-                    </option>
-                  ))}
+                  <option value={NO_ACCOUNT}>Escribir nombre (jugador sin cuenta)</option>
+                  {players
+                    .filter((p) => !newSanction.team_id || p.team_id === newSanction.team_id)
+                    .map((player) => (
+                      <option key={player.id} value={player.id}>
+                        {player.full_name}
+                      </option>
+                    ))}
                 </select>
+                {newSanction.player_id === NO_ACCOUNT && (
+                  <input
+                    type="text"
+                    value={newSanction.player_name}
+                    onChange={(e) => setNewSanction({ ...newSanction, player_name: e.target.value })}
+                    maxLength={120}
+                    className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                    placeholder="Nombre y apellido"
+                    required
+                  />
+                )}
               </div>
 
               <div>
@@ -262,11 +341,22 @@ export const SanctionsManagementModal = ({
                   <input
                     type="number"
                     value={newSanction.rounds_suspended}
-                    onChange={(e) => setNewSanction({ ...newSanction, rounds_suspended: parseInt(e.target.value) })}
+                    onChange={(e) => setNewSanction({ ...newSanction, rounds_suspended: parseInt(e.target.value) || 1 })}
                     min="1"
-                    max="10"
+                    max="99"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
                     placeholder="Número de fechas"
+                  />
+                  <label className="block text-sm font-medium text-gray-700 mt-3 mb-2">
+                    Fechas ya cumplidas
+                  </label>
+                  <input
+                    type="number"
+                    value={newSanction.rounds_served}
+                    onChange={(e) => setNewSanction({ ...newSanction, rounds_served: parseInt(e.target.value) || 0 })}
+                    min="0"
+                    max={newSanction.rounds_suspended}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
                   />
                 </div>
               )}
@@ -343,7 +433,8 @@ export const SanctionsManagementModal = ({
                             <CheckCircle className="h-5 w-5 text-gray-600" />
                           )}
                           <div>
-                            <p className="font-semibold text-gray-900">{sanction.player_profiles.full_name}</p>
+                            <p className="font-semibold text-gray-900">{sanction.player_profiles?.full_name || sanction.player_name || 'Jugador'}</p>
+                            {sanction.team?.name && <p className="text-xs text-gray-600">{sanction.team.name}</p>}
                           </div>
                         </div>
 
@@ -364,18 +455,19 @@ export const SanctionsManagementModal = ({
                           {sanction.type === 'suspension' && sanction.rounds_suspended && (
                             <p className="text-sm font-medium text-gray-900">
                               Fechas de suspensión: {sanction.rounds_suspended}
+                              {!!sanction.rounds_served && ` · cumplidas ${sanction.rounds_served} · faltan ${Math.max(sanction.rounds_suspended - sanction.rounds_served, 0)}`}
                             </p>
                           )}
 
                           {sanction.start_date && (
                             <p className="text-xs text-gray-600">
-                              Inicio: {new Date(sanction.start_date).toLocaleDateString()}
+                              Inicio: {new Date(`${sanction.start_date}T12:00:00`).toLocaleDateString('es-CL')}
                             </p>
                           )}
 
                           {sanction.end_date && (
                             <p className="text-xs text-gray-600">
-                              Fin: {new Date(sanction.end_date).toLocaleDateString()}
+                              Fin: {new Date(`${sanction.end_date}T12:00:00`).toLocaleDateString('es-CL')}
                             </p>
                           )}
 

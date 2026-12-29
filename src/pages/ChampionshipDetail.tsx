@@ -49,6 +49,9 @@ interface Sanction {
   type: string;
   reason: string;
   rounds_suspended: number | null;
+  rounds_served: number | null;
+  player_name: string | null;
+  team: { name: string } | null;
   start_date: string | null;
   end_date: string | null;
   created_at: string;
@@ -361,6 +364,9 @@ export const ChampionshipDetail = () => {
           type,
           reason,
           rounds_suspended,
+          rounds_served,
+          player_name,
+          team:team_id ( name ),
           start_date,
           end_date,
           created_at,
@@ -1290,8 +1296,9 @@ export const ChampionshipDetail = () => {
                             <div className="flex items-start justify-between mb-3">
                               <div>
                                 <h4 className="text-lg font-bold text-gray-900">
-                                  {sanction.player_profiles?.full_name || 'Jugador no especificado'}
+                                  {sanction.player_profiles?.full_name || sanction.player_name || 'Jugador no especificado'}
                                 </h4>
+                                {sanction.team?.name && <p className="text-sm text-gray-600">{sanction.team.name}</p>}
                                 <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold mt-1 ${
                                   sanction.type === 'suspension'
                                     ? 'bg-red-600 text-white'
@@ -1304,16 +1311,20 @@ export const ChampionshipDetail = () => {
                                   {sanction.type === 'fine' && 'Multa'}
                                 </span>
                               </div>
-                              {sanction.rounds_suspended && sanction.rounds_suspended > 0 && (
-                                <div className="text-right">
-                                  <span className="text-2xl font-bold text-red-600">
-                                    {sanction.rounds_suspended}
-                                  </span>
-                                  <p className="text-xs text-gray-600">
-                                    {sanction.rounds_suspended === 1 ? 'fecha' : 'fechas'}
-                                  </p>
-                                </div>
-                              )}
+                              {!!sanction.rounds_suspended && sanction.rounds_suspended > 0 && (() => {
+                                const left = Math.max(sanction.rounds_suspended - (sanction.rounds_served ?? 0), 0);
+                                return (
+                                  <div className="text-right">
+                                    <span className="text-2xl font-bold text-red-600">{left}</span>
+                                    <p className="text-xs text-gray-600">
+                                      {left === 1 ? 'fecha por cumplir' : 'fechas por cumplir'}
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                      Castigo {sanction.rounds_suspended} · cumplidas {sanction.rounds_served ?? 0}
+                                    </p>
+                                  </div>
+                                );
+                              })()}
                             </div>
 
                             <div className="space-y-2">
@@ -1344,7 +1355,7 @@ export const ChampionshipDetail = () => {
                                     <div>
                                       <span className="text-gray-700 font-semibold">Desde: </span>
                                       <span className="text-gray-900">
-                                        {new Date(sanction.start_date).toLocaleDateString('es-ES')}
+                                        {new Date(`${sanction.start_date}T12:00:00`).toLocaleDateString('es-CL')}
                                       </span>
                                     </div>
                                   )}
@@ -1352,7 +1363,7 @@ export const ChampionshipDetail = () => {
                                     <div>
                                       <span className="text-gray-700 font-semibold">Hasta: </span>
                                       <span className="text-gray-900">
-                                        {new Date(sanction.end_date).toLocaleDateString('es-ES')}
+                                        {new Date(`${sanction.end_date}T12:00:00`).toLocaleDateString('es-CL')}
                                       </span>
                                     </div>
                                   )}
