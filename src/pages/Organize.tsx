@@ -147,7 +147,15 @@ export const Organize = () => {
           </section>
         </header>
 
-        <div className="lg:sticky lg:top-28">{body}</div>
+        <div className="lg:sticky lg:top-28 space-y-3">
+          {body}
+          <p className="text-sm text-mg-muted">
+            ¿Necesitas más series o una aplicación con tu marca?{' '}
+            <a href="/planes" className="font-bold text-mg-pitch-deep underline underline-offset-4">
+              Ver planes
+            </a>
+          </p>
+        </div>
       </div>
     </Layout>
   );

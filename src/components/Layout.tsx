@@ -7,6 +7,8 @@ import { usePendingOrganizerRequests } from '../hooks/useOrganizerRequests';
 import { AdminAssistant } from './AdminAssistant';
 import { MobileTabBar } from './MobileTabBar';
 import { CaptainNotificationsModal } from './CaptainNotificationsModal';
+import { ContactRequestsModal } from './ContactRequestsModal';
+import { useNewContactRequests } from '../hooks/useContactRequests';
 
 interface LayoutProps {
   children: ReactNode;
@@ -29,6 +31,11 @@ export const Layout = ({ children }: LayoutProps) => {
   const [pendingNotifications, setPendingNotifications] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
   const pendingOrganizerRequests = usePendingOrganizerRequests(profile?.role === 'admin_sistema');
+  // Campanita: solicitudes de contacto desde /planes (solo admin del sistema) + notificaciones de capitán
+  const { count: newContactRequests, reload: reloadContactRequests } = useNewContactRequests(profile?.role === 'admin_sistema');
+  const [showContactRequests, setShowContactRequests] = useState(false);
+  const bellCount = pendingNotifications + newContactRequests;
+  const openBell = () => (newContactRequests > 0 ? setShowContactRequests(true) : setShowNotifications(true));
   // Invitación a pedir acceso de organizador: visitantes y usuarios sin rol de administración
   const showOrganize = !profile || profile.role === 'usuario' || profile.role === 'capitan';
 
@@ -184,15 +191,16 @@ export const Layout = ({ children }: LayoutProps) => {
                       <Sparkles className="h-5 w-5" aria-hidden="true" />
                     </button>
                   )}
-                  {pendingNotifications > 0 && (
+                  {bellCount > 0 && (
                     <button
-                      onClick={() => setShowNotifications(true)}
+                      onClick={openBell}
                       className="relative p-2.5 text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors"
-                      title="Notificaciones de capitán"
+                      title="Notificaciones"
+                      aria-label={`Notificaciones: ${bellCount} sin ver`}
                     >
                       <Bell className="h-5 w-5" aria-hidden="true" />
-                      <span className="absolute top-0 right-0 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center ">
-                        {pendingNotifications}
+                      <span className="absolute top-0 right-0 bg-red-500 text-white text-xs font-bold rounded-full min-w-5 h-5 px-1 flex items-center justify-center" aria-hidden="true">
+                        {bellCount > 99 ? '99+' : bellCount}
                       </span>
                     </button>
                   )}
@@ -221,6 +229,18 @@ export const Layout = ({ children }: LayoutProps) => {
             </div>
 
             <div className="md:hidden flex items-center gap-1">
+              {profile && bellCount > 0 && (
+                <button
+                  onClick={openBell}
+                  className="relative h-10 w-10 inline-flex items-center justify-center text-mg-ink rounded-full mg-press"
+                  aria-label={`Notificaciones: ${bellCount} sin ver`}
+                >
+                  <Bell className="h-6 w-6" aria-hidden="true" />
+                  <span className="absolute top-0 right-0 bg-red-500 text-white text-[11px] font-bold rounded-full min-w-5 h-5 px-1 flex items-center justify-center" aria-hidden="true">
+                    {bellCount > 99 ? '99+' : bellCount}
+                  </span>
+                </button>
+              )}
               {canUseAssistant && (
                 <button
                   onClick={() => setAssistantOpen(true)}
@@ -354,6 +374,11 @@ export const Layout = ({ children }: LayoutProps) => {
               <Flag className="h-4 w-4" aria-hidden="true" />
               ¿Organizas una liga? Súmala a MedioGol
             </a>
+            <p className="mt-3">
+              <a href="/planes" className="inline-flex min-h-[44px] items-center text-gray-300 font-semibold hover:text-white underline underline-offset-4">
+                Planes y aplicaciones a medida
+              </a>
+            </p>
             <p className="mt-4">
               <a href="mailto:contacto@mediogol.cl" className="inline-flex min-h-[44px] items-center text-gray-300 font-semibold hover:text-white underline underline-offset-4">
                 contacto@mediogol.cl
@@ -364,6 +389,17 @@ export const Layout = ({ children }: LayoutProps) => {
         </div>
       </footer>
 
+      {showContactRequests && (
+        <ContactRequestsModal
+          onClose={() => setShowContactRequests(false)}
+          onChanged={reloadContactRequests}
+          captainPending={pendingNotifications}
+          onOpenCaptain={() => {
+            setShowContactRequests(false);
+            setShowNotifications(true);
+          }}
+        />
+      )}
       {showNotifications && (
         <CaptainNotificationsModal
           onClose={() => setShowNotifications(false)}
