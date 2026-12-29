@@ -14,7 +14,8 @@ import { CreateMatchModal } from '../components/admin/CreateMatchModal';
 import { SanctionsManagementModal } from '../components/admin/SanctionsManagementModal';
 import { MatchEventsModal } from '../components/MatchEventsModal';
 import { TeamPlayersModal } from '../components/TeamPlayersModal';
-import { RosterImportModal } from '../components/RosterImportModal';
+import { TeamRosterModal } from '../components/roster/TeamRosterModal';
+import { RosterCloseControl } from '../components/roster/RosterCloseControl';
 import PlayoffBracket from '../components/PlayoffBracket';
 import PlayoffConfigModal from '../components/admin/PlayoffConfigModal';
 import PlayoffMatchModal from '../components/admin/PlayoffMatchModal';
@@ -1178,6 +1179,15 @@ export const ChampionshipDetail = () => {
               </div>
             )}
 
+            {activeTab === 'teams' && isAdmin && championship && (
+              <div className="mb-4">
+                <RosterCloseControl
+                  championshipId={championship.id}
+                  closesAt={championship.roster_closes_at}
+                  onChanged={fetchChampionshipData}
+                />
+              </div>
+            )}
             {activeTab === 'teams' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {teams.length === 0 ? (
@@ -1228,7 +1238,7 @@ export const ChampionshipDetail = () => {
                           <button
                             onClick={() => setRosterTeam({ id: team.id, name: team.name })}
                             className="flex items-center justify-center gap-2 px-3 py-2 border border-gray-300 bg-white text-gray-800 rounded-lg hover:border-emerald-600 transition-colors text-sm font-bold"
-                            title="Cargar nómina desde Excel"
+                            title="Ver y cambiar la nómina"
                           >
                             <FileSpreadsheet className="h-4 w-4 text-emerald-700" aria-hidden="true" />
                             Nómina
@@ -1469,7 +1479,7 @@ export const ChampionshipDetail = () => {
       )}
 
       {rosterTeam && (
-        <RosterImportModal teamId={rosterTeam.id} teamName={rosterTeam.name} onClose={() => setRosterTeam(null)} />
+        <TeamRosterModal teamId={rosterTeam.id} teamName={rosterTeam.name} onClose={() => setRosterTeam(null)} />
       )}
 
       {showTeamPlayersModal && selectedTeam && (
