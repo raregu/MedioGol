@@ -20,6 +20,7 @@ import PlayoffConfigModal from '../components/admin/PlayoffConfigModal';
 import PlayoffMatchModal from '../components/admin/PlayoffMatchModal';
 import { createPlayoffMatches } from '../utils/playoffBracketGenerator';
 import { AdsAndSponsorsCarousel } from '../components/AdsAndSponsorsCarousel';
+import { SponsorStrip } from '../components/SponsorStrip';
 import { SponsorsManagementModal } from '../components/admin/SponsorsManagementModal';
 import { ChampionshipChat } from '../components/ChampionshipChat';
 import { ChampionshipGallery } from '../components/ChampionshipGallery';
@@ -563,9 +564,10 @@ export const ChampionshipDetail = () => {
   return (
     <Layout>
       <div className="space-y-6">
-        {(advertisements.length > 0 || sponsors.length > 0) && (
+        {/* Publicidad de MedioGol en su propio espacio; los auspiciadores de la serie van en su franja */}
+        {advertisements.length > 0 && (
           <div>
-            <AdsAndSponsorsCarousel advertisements={advertisements} sponsors={sponsors} />
+            <AdsAndSponsorsCarousel advertisements={advertisements} sponsors={[]} />
           </div>
         )}
 
@@ -652,6 +654,8 @@ export const ChampionshipDetail = () => {
             ))}
           </nav>
         </section>
+
+        <SponsorStrip sponsors={sponsors} />
 
         <RegisterGate leagueId={championship.league_id ?? null} leagueName={league?.name ?? championship.name}>
         {canPayments && !isAdmin && (
