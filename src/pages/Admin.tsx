@@ -193,6 +193,21 @@ export const Admin = () => {
     openChampionshipTab(target, tab);
   };
 
+  // Quitar un equipo de la serie (el servidor no lo permite si ya jugó partidos)
+  const [removingTeamId, setRemovingTeamId] = useState<string | null>(null);
+  const removeTeam = async (team: Team) => {
+    if (!selectedChampionship) return;
+    if (!window.confirm(`¿Quitar a ${team.name} de esta serie? Se borran también sus partidos por jugar. El club y sus jugadores no se tocan.`)) return;
+    setRemovingTeamId(team.id);
+    const { error } = await supabase.rpc('remove_championship_team', { p_team: team.id });
+    setRemovingTeamId(null);
+    if (error) {
+      window.alert(error.message || 'No se pudo quitar el equipo.');
+      return;
+    }
+    fetchChampionshipData(selectedChampionship);
+  };
+
   const fetchChampionshipData = async (championshipId: string) => {
     try {
       const { data: teamsData } = await supabase
@@ -1065,12 +1080,23 @@ export const Admin = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {teams.map((team) => (
                             <div key={team.id} className="bg-gray-50 rounded-lg p-6 relative">
-                              <button
-                                onClick={() => setEditingTeam(team)}
-                                className="absolute top-4 right-4 p-2 text-gray-600 hover:text-emerald-600 hover:bg-white rounded-lg transition-colors"
-                              >
-                                <Edit className="h-4 w-4" />
-                              </button>
+                              <div className="absolute top-4 right-4 flex gap-1">
+                                <button
+                                  onClick={() => setEditingTeam(team)}
+                                  aria-label={`Editar ${team.name}`}
+                                  className="p-2 text-gray-600 hover:text-emerald-600 hover:bg-white rounded-lg transition-colors"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </button>
+                                <button
+                                  onClick={() => removeTeam(team)}
+                                  disabled={removingTeamId === team.id}
+                                  aria-label={`Quitar ${team.name} de la serie`}
+                                  className="p-2 text-gray-600 hover:text-red-600 hover:bg-white rounded-lg transition-colors disabled:opacity-40"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
                               {team.logo_url && (
                                 <img
                                   src={team.logo_url}
@@ -1126,11 +1152,6 @@ export const Admin = () => {
                                     Equipo deshabilitado
                                   </span>
                                 )}
-                              </div>
-
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm text-gray-600">Stamina:</span>
-                                <span className="font-semibold text-emerald-600">{team.stamina}/100</span>
                               </div>
                             </div>
                           ))}
