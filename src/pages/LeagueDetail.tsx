@@ -21,6 +21,7 @@ import {
 import { LeagueManageModal } from '../components/admin/LeagueManageModal';
 import { CreateChampionshipModal } from '../components/admin/CreateChampionshipModal';
 import { SeasonWizard } from '../components/league/SeasonWizard';
+import { GeneralTableSettings } from '../components/league/GeneralTableSettings';
 import { seasonOf, sortSeasons } from '../utils/seasons';
 import { LeagueChat } from '../components/LeagueChat';
 import { LeagueWall } from '../components/league/LeagueWall';
@@ -195,9 +196,17 @@ export const LeagueDetail = () => {
   }, [inPlayoffs]);
   const phase = phases.find((p) => p.id === phaseId) || null;
 
+  // Tabla general: la liga puede no tenerla, o sumar solo algunas series
+  const showGeneral = league?.general_table_enabled !== false;
+  const generalSeries = useMemo(() => series.filter((s) => s.in_general_table !== false), [series]);
+  const [editGeneral, setEditGeneral] = useState(false);
+  // Sin tabla general, la liga abre en sus series
+  useEffect(() => {
+    if (league && !showGeneral && !canManage && tab === 'general') setTabState('series');
+  }, [league, showGeneral, canManage, tab]);
   const general = useMemo(
-    () => (league ? generalStandings(league, series, teams, matches, adjustments, phase) : []),
-    [league, series, teams, matches, adjustments, phase]
+    () => (league ? generalStandings(league, generalSeries, teams, matches, adjustments, phase) : []),
+    [league, generalSeries, teams, matches, adjustments, phase]
   );
 
   const clubs = useMemo(() => buildClubs(teams), [teams]);
@@ -254,7 +263,7 @@ export const LeagueDetail = () => {
 
   const tabs: { id: Tab; label: string }[] = [
     ...(inPlayoffs ? [{ id: 'playoffs' as Tab, label: '🏆 Playoffs' }] : []),
-    { id: 'general', label: 'Tabla General' },
+    ...(showGeneral || canManage ? [{ id: 'general' as Tab, label: showGeneral ? 'Tabla General' : 'Tabla General (oculta)' }] : []),
     { id: 'series', label: 'Series' },
     { id: 'fechas', label: 'Fechas' },
     { id: 'clubes', label: 'Clubes' },
@@ -418,12 +427,26 @@ export const LeagueDetail = () => {
           </div>
         )}
 
-        {tab === 'general' && series.length > 0 && (
+        {tab === 'general' && series.length > 0 && (showGeneral || canManage) && (
           <section className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <div className="p-5 flex flex-wrap items-center justify-between gap-4 border-b border-gray-200">
               <div>
                 <h2 className="text-xl font-black text-gray-900">Tabla General</h2>
-                <p className="text-sm text-gray-600">Suma de puntos de todas las series por club{phase ? ` · ${phase.name}` : ' · acumulada'}</p>
+                <p className="text-sm text-gray-600">
+                  {generalSeries.length === series.length
+                    ? 'Suma de puntos de todas las series por club'
+                    : `Suma por club de ${generalSeries.map(seriesLabel).join(', ')}`}
+                  {phase ? ` · ${phase.name}` : ' · acumulada'}
+                </p>
+                {canManage && !editGeneral && (
+                  <button
+                    type="button"
+                    onClick={() => setEditGeneral(true)}
+                    className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-800 hover:underline"
+                  >
+                    <Settings className="h-4 w-4" aria-hidden="true" /> Elegir qué series suman
+                  </button>
+                )}
               </div>
               {phases.length > 0 && (
                 <div role="group" aria-label="Fase" className="flex flex-wrap gap-1 p-1 bg-gray-100 rounded-lg">
@@ -447,13 +470,29 @@ export const LeagueDetail = () => {
                 </div>
               )}
             </div>
+            {editGeneral && canManage && league && (
+              <GeneralTableSettings
+                league={league}
+                series={series}
+                onCancel={() => setEditGeneral(false)}
+                onSaved={() => {
+                  setEditGeneral(false);
+                  fetchData();
+                }}
+              />
+            )}
+            {!showGeneral && (
+              <p className="px-5 py-3 border-b border-gray-200 bg-amber-50 text-sm font-semibold text-amber-900">
+                Esta liga no muestra tabla general: los visitantes solo ven la tabla de cada serie.
+              </p>
+            )}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wide">
                   <tr>
                     <th className="px-4 py-3 text-left">Pos</th>
                     <th className="px-4 py-3 text-left">Club</th>
-                    {series.map((s) => (
+                    {generalSeries.map((s) => (
                       <th key={s.id} className="px-2 py-3 text-center whitespace-nowrap" title={s.name}>
                         <a href={`/championship/${s.id}`} className="hover:text-emerald-700">{seriesLabel(s)}</a>
                       </th>
@@ -477,7 +516,7 @@ export const LeagueDetail = () => {
                           )}
                         </div>
                       </td>
-                      {series.map((s) => (
+                      {generalSeries.map((s) => (
                         <td key={s.id} className="px-2 py-3 text-center text-gray-700">
                           {row.bySeries[s.id] === null ? <span className="text-gray-300">—</span> : row.bySeries[s.id]}
                         </td>
