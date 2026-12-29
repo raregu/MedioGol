@@ -239,7 +239,7 @@ export const Admin = () => {
 
       const { data: sanctionsData } = await supabase
         .from('sanctions')
-        .select('*, player:players!sanctions_player_id_fkey(name)')
+        .select('*, player_profiles:player_id(full_name)')
         .eq('championship_id', championshipId)
         .order('created_at', { ascending: false });
 
@@ -1211,7 +1211,7 @@ export const Admin = () => {
                               </button>
                               <div className="flex items-start justify-between pr-10">
                                 <div className="flex-1">
-                                  <p className="font-semibold text-gray-900">{sanction.player?.name}</p>
+                                  <p className="font-semibold text-gray-900">{(sanction as any).player_profiles?.full_name || sanction.player_name || 'Jugador'}</p>
                                   <p className="text-sm text-gray-600 mt-1">{sanction.reason}</p>
                                   <div className="mt-2 flex items-center gap-4 text-sm text-gray-600">
                                     <span className="capitalize">{sanction.type}</span>
