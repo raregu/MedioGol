@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { Team, Player, Challenge, Invitation, BaseTeam } from '../types/database';
 import { InvitePlayerModal } from '../components/InvitePlayerModal';
 import { AddPlayerModal } from '../components/AddPlayerModal';
+import { TeamRosterModal } from '../components/roster/TeamRosterModal';
 import CreateBaseTeamModal from '../components/CreateBaseTeamModal';
 import EditBaseTeamModal from '../components/EditBaseTeamModal';
 import { PlayerManagement } from '../components/PlayerManagement';
@@ -50,6 +51,7 @@ export const MyTeams = () => {
   const [loading, setLoading] = useState(true);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddPlayerModal, setShowAddPlayerModal] = useState(false);
+  const [rosterTeam, setRosterTeam] = useState<{ id: string; name: string } | null>(null);
   const [showCreateBaseTeamModal, setShowCreateBaseTeamModal] = useState(false);
   const [showEditBaseTeamModal, setShowEditBaseTeamModal] = useState(false);
   const [showJoinSearch, setShowJoinSearch] = useState(false);
@@ -729,6 +731,13 @@ export const MyTeams = () => {
                               <h4 className="font-semibold text-gray-700 text-sm">Jugadores</h4>
                               <div className="flex gap-2">
                                 <button
+                                  type="button"
+                                  onClick={() => setRosterTeam({ id: team.id, name: team.name })}
+                                  className="flex items-center gap-1 px-3 py-1.5 border border-gray-300 bg-white text-gray-800 rounded-lg hover:border-emerald-600 text-xs font-bold"
+                                >
+                                  Nómina
+                                </button>
+                                <button
                                   onClick={() => handleAddPlayer(team)}
                                   className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-xs font-medium"
                                 >
@@ -940,6 +949,16 @@ export const MyTeams = () => {
           />
         )}
 
+        {rosterTeam && (
+          <TeamRosterModal
+            teamId={rosterTeam.id}
+            teamName={rosterTeam.name}
+            onClose={() => {
+              setRosterTeam(null);
+              loadTeamPlayers(rosterTeam.id, true);
+            }}
+          />
+        )}
         {showAddPlayerModal && selectedTeam && (
           <AddPlayerModal
             team={selectedTeam}
