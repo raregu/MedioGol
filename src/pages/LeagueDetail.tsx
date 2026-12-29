@@ -19,6 +19,7 @@ import {
   seriesStandings,
 } from '../utils/leagueStandings';
 import { LeagueManageModal } from '../components/admin/LeagueManageModal';
+import { CreateChampionshipModal } from '../components/admin/CreateChampionshipModal';
 import { SeasonWizard } from '../components/league/SeasonWizard';
 import { seasonOf, sortSeasons } from '../utils/seasons';
 import { LeagueChat } from '../components/LeagueChat';
@@ -43,6 +44,7 @@ import {
   Users,
   Printer,
   CalendarRange,
+  Plus,
 } from 'lucide-react';
 
 type Tab = 'playoffs' | 'general' | 'series' | 'fechas' | 'clubes';
@@ -82,6 +84,16 @@ export const LeagueDetail = () => {
   const [round, setRound] = useState<number | null>(null);
   const [showManage, setShowManage] = useState(false);
   const [showSeason, setShowSeason] = useState(false);
+  // Recién creada la liga se abre "Nueva serie" (?nueva-serie=1)
+  const [showNewSeries, setShowNewSeries] = useState(() => new URLSearchParams(window.location.search).has('nueva-serie'));
+  const closeNewSeries = () => {
+    setShowNewSeries(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('nueva-serie')) {
+      url.searchParams.delete('nueva-serie');
+      window.history.replaceState(null, '', url.toString());
+    }
+  };
   // Temporada que se está viendo (?temporada=2026); por defecto la actual de la liga
   const [season, setSeason] = useState<string | null>(() => new URLSearchParams(window.location.search).get('temporada'));
   const [seasons, setSeasons] = useState<string[]>([]);
@@ -314,6 +326,11 @@ export const LeagueDetail = () => {
                   <Globe className="h-4 w-4" /> Sitio web
                 </a>
               )}
+              {canManage && !pastSeason && series.length > 0 && (
+                <button onClick={() => setShowNewSeries(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white text-emerald-950 font-bold text-sm hover:bg-emerald-50">
+                  <Plus className="h-4 w-4" aria-hidden="true" /> Nueva serie
+                </button>
+              )}
               {canManage && (
                 <button onClick={() => setShowSeason(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white text-emerald-950 font-bold text-sm hover:bg-emerald-50">
                   <CalendarRange className="h-4 w-4" aria-hidden="true" /> Temporadas
@@ -387,8 +404,17 @@ export const LeagueDetail = () => {
         {tab === 'playoffs' && inPlayoffs && <LeaguePlayoffs series={series} />}
 
         {series.length === 0 && (
-          <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-600">
-            Esta liga aún no tiene series.{canManage && ' Usa "Administrar liga" para agregar los campeonatos que forman parte de ella.'}
+          <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-600 space-y-4">
+            <p>
+              {canManage && !pastSeason
+                ? 'Tu liga está lista. Ahora crea sus series: cada categoría (Primera, Senior, Sub-15…) es una serie con sus equipos, partidos y tabla.'
+                : 'Esta liga aún no tiene series.'}
+            </p>
+            {canManage && !pastSeason && (
+              <button onClick={() => setShowNewSeries(true)} className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700">
+                <Plus className="h-4 w-4" aria-hidden="true" /> Crear la primera serie
+              </button>
+            )}
           </div>
         )}
 
@@ -728,6 +754,17 @@ export const LeagueDetail = () => {
           onStarted={(s) => {
             setShowSeason(false);
             window.location.href = `/league/${league.id}?temporada=${encodeURIComponent(s)}`;
+          }}
+        />
+      )}
+
+      {showNewSeries && canManage && league && (
+        <CreateChampionshipModal
+          fixedLeague={{ id: league.id, name: league.name }}
+          onClose={closeNewSeries}
+          onSuccess={() => {
+            closeNewSeries();
+            fetchData();
           }}
         />
       )}
