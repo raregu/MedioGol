@@ -62,8 +62,10 @@ export const LeagueManageModal = ({ league, onClose, onSaved }: Props) => {
     const load = async () => {
       if (league) {
         const { data } = await supabase.from('championships').select('*').eq('league_id', league.id).order('display_order');
+        // Solo las series de la temporada en curso; las de temporadas pasadas quedan en el historial
+        const current = league.season ?? null;
         setSeriesRows(
-          ((data || []) as Championship[]).map((c) => ({
+          ((data || []) as Championship[]).filter((c) => (c.season ?? current) === current).map((c) => ({
             championship: c,
             included: true,
             series_name: c.series_name || '',
@@ -78,7 +80,7 @@ export const LeagueManageModal = ({ league, onClose, onSaved }: Props) => {
           supabase.from('league_adjustments').select('*').eq('league_id', league.id).order('applied_on'),
         ]);
         setPhases(((ph || []) as LeaguePhase[]).map((p) => ({ ...p, tmp: p.id })));
-        setAdjs(((ad || []) as LeagueAdjustment[]).map((a) => ({ ...a, tmp: a.id, phase_ref: a.phase_id || '' })));
+        setAdjs(((ad || []) as LeagueAdjustment[]).filter((a) => (a.season ?? league.season ?? null) === (league.season ?? null)).map((a) => ({ ...a, tmp: a.id, phase_ref: a.phase_id || '' })));
       }
     };
     load();
