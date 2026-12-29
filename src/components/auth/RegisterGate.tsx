@@ -39,11 +39,17 @@ interface Props {
  * link compartido ve la página completa. No es una barrera de seguridad: los datos públicos siguen
  * siendo públicos; es la invitación a registrarse.
  */
+/**
+ * Interruptor del muro de registro. Apagado temporalmente para demos: todos ven las ligas y series
+ * completas sin cuenta. Para volver a pedir registro, cambiar a true.
+ */
+const REGISTER_GATE_ENABLED = false;
+
 export const RegisterGate = ({ leagueId, leagueName, children }: Props) => {
   const { user, loading } = useAuth();
   const [landing] = useState(isLandingPage);
 
-  const gated = !loading && !user && !landing;
+  const gated = REGISTER_GATE_ENABLED && !loading && !user && !landing;
   const preview = useRef<HTMLDivElement>(null);
 
   // El adelanto no se puede tocar ni recorrer con el teclado (inert aún no está en los tipos de React 18)
