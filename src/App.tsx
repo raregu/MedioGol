@@ -19,6 +19,7 @@ import { MatchSheetUpload } from './pages/MatchSheetUpload';
 import { Payments } from './pages/Payments';
 import { Treasury } from './pages/Treasury';
 import { Organize } from './pages/Organize';
+import { Plans } from './pages/Plans';
 import { Welcome } from './pages/Welcome';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { ResetPassword } from './pages/ResetPassword';
@@ -74,6 +75,7 @@ function App() {
   if (currentPath === '/pagos') return <Payments />;
   if (currentPath === '/tesoreria') return <Treasury />;
   if (currentPath === '/organizar') return <Organize />;
+  if (currentPath === '/planes') return <Plans />;
   if (currentPath === '/bienvenida') return <Welcome />;
 
   return <Home />;
