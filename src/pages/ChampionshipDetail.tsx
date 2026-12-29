@@ -633,14 +633,18 @@ export const ChampionshipDetail = () => {
             </div>
           </div>
           {/* Secciones: mismo estilo que la página de la liga */}
-          <nav className="px-2 sm:px-4 flex gap-1 overflow-x-auto border-t border-white/10" aria-label="Secciones de la serie">
+          {/* En el celular las secciones van en grilla (todas a la vista, sin deslizar); desde sm, en una fila */}
+          <nav
+            className={`px-2 sm:px-4 grid ${sectionTabs.length > 6 ? 'grid-cols-4' : 'grid-cols-3'} sm:flex sm:gap-1 border-t border-white/10`}
+            aria-label="Secciones de la serie"
+          >
             {sectionTabs.map(({ key, label, icon }) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
                 aria-pressed={activeTab === key}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 sm:px-4 py-3 text-sm font-bold border-b-4 transition-colors ${
+                className={`inline-flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 whitespace-nowrap px-1 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-bold border-b-4 transition-colors ${
                   activeTab === key
                     ? 'border-amber-400 text-white'
                     : key === 'playoffs'
