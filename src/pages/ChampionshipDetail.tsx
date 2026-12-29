@@ -1355,7 +1355,7 @@ export const ChampionshipDetail = () => {
                                     <div>
                                       <span className="text-gray-700 font-semibold">Desde: </span>
                                       <span className="text-gray-900">
-                                        {new Date(sanction.start_date).toLocaleDateString('es-ES')}
+                                        {new Date(`${sanction.start_date}T12:00:00`).toLocaleDateString('es-CL')}
                                       </span>
                                     </div>
                                   )}
@@ -1363,7 +1363,7 @@ export const ChampionshipDetail = () => {
                                     <div>
                                       <span className="text-gray-700 font-semibold">Hasta: </span>
                                       <span className="text-gray-900">
-                                        {new Date(sanction.end_date).toLocaleDateString('es-ES')}
+                                        {new Date(`${sanction.end_date}T12:00:00`).toLocaleDateString('es-CL')}
                                       </span>
                                     </div>
                                   )}
