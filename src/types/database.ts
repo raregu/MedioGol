@@ -112,6 +112,8 @@ export interface ValidationLog {
 
 export interface Championship {
   id: string;
+  /** Temporada (migración 20261229120000), por ejemplo '2026' */
+  season?: string | null;
   name: string;
   sport: string;
   venue: string;
@@ -432,4 +434,5 @@ export interface LeagueAdjustment {
   applied_on: string;
   created_by?: string | null;
   created_at: string;
+  season?: string | null;
 }

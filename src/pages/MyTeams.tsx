@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Layout } from '../components/Layout';
+import { SeasonRosterPrompt } from '../components/season/SeasonRosterPrompt';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -394,6 +395,7 @@ export const MyTeams = () => {
     <ProtectedRoute>
       <Layout>
         <div className="space-y-8">
+          <SeasonRosterPrompt />
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-4xl font-bold text-gray-900 mb-2">Mis Equipos</h1>

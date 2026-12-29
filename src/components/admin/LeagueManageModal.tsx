@@ -213,7 +213,7 @@ export const LeagueManageModal = ({ league, onClose, onSaved }: Props) => {
         };
         const { error: e } = a.id
           ? await supabase.from('league_adjustments').update(row).eq('id', a.id)
-          : await supabase.from('league_adjustments').insert({ ...row, created_by: profile?.id });
+          : await supabase.from('league_adjustments').insert({ ...row, created_by: profile?.id, season: league?.season ?? null });
         if (e) throw e;
       }
 
