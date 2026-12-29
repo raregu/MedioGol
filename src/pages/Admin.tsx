@@ -207,6 +207,17 @@ export const Admin = () => {
     }
     fetchChampionshipData(selectedChampionship);
   };
+  const enableTeam = async (team: Team) => {
+    if (!selectedChampionship) return;
+    setRemovingTeamId(team.id);
+    const { error } = await supabase.rpc('set_championship_team_enabled', { p_team: team.id, p_enabled: true });
+    setRemovingTeamId(null);
+    if (error) {
+      window.alert(error.message || 'No se pudo habilitar el equipo.');
+      return;
+    }
+    fetchChampionshipData(selectedChampionship);
+  };
 
   const fetchChampionshipData = async (championshipId: string) => {
     try {
@@ -1129,7 +1140,7 @@ export const Admin = () => {
                                       ) : (
                                         <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded flex items-center gap-1">
                                           <span className="w-1.5 h-1.5 bg-yellow-500 rounded-full"></span>
-                                          Pendiente de confirmación
+                                          Capitán por confirmar
                                         </span>
                                       )}
                                     </div>
@@ -1148,9 +1159,18 @@ export const Admin = () => {
                                 )}
 
                                 {!team.is_enabled && (
-                                  <span className="inline-block text-xs bg-red-100 text-red-700 px-2 py-1 rounded">
-                                    Equipo deshabilitado
-                                  </span>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="inline-block text-xs bg-red-100 text-red-700 px-2 py-1 rounded">
+                                      Equipo deshabilitado
+                                    </span>
+                                    <button
+                                      onClick={() => enableTeam(team)}
+                                      disabled={removingTeamId === team.id}
+                                      className="text-xs font-bold text-emerald-700 border border-emerald-300 bg-white px-2 py-1 rounded hover:bg-emerald-50 disabled:opacity-40"
+                                    >
+                                      Habilitar
+                                    </button>
+                                  </div>
                                 )}
                               </div>
                             </div>
