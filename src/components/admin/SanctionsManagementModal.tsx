@@ -461,13 +461,13 @@ export const SanctionsManagementModal = ({
 
                           {sanction.start_date && (
                             <p className="text-xs text-gray-600">
-                              Inicio: {new Date(sanction.start_date).toLocaleDateString()}
+                              Inicio: {new Date(`${sanction.start_date}T12:00:00`).toLocaleDateString('es-CL')}
                             </p>
                           )}
 
                           {sanction.end_date && (
                             <p className="text-xs text-gray-600">
-                              Fin: {new Date(sanction.end_date).toLocaleDateString()}
+                              Fin: {new Date(`${sanction.end_date}T12:00:00`).toLocaleDateString('es-CL')}
                             </p>
                           )}
 
