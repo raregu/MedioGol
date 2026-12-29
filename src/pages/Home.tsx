@@ -26,6 +26,7 @@ import { MyTeamHub } from '../components/home/MyTeamHub';
 import { useMyTeamsHome } from '../hooks/useMyTeamsHome';
 import { useHomeRedirect } from '../hooks/useHomeRedirect';
 import { Crest } from '../components/home/MyTeamHub';
+import { SeasonRosterPrompt } from '../components/season/SeasonRosterPrompt';
 
 /**
  * Inicio. Pensado para miles de visitas:
@@ -89,6 +90,9 @@ export const Home = () => {
             <AdminOnboardingCard status={onboarding.data} onHide={() => onboarding.setHidden(true)} saving={onboarding.saving} />
           )}
           {endedBanner}
+          <div className="max-w-3xl mx-auto empty:hidden">
+            <SeasonRosterPrompt />
+          </div>
           <MyTeamHub teams={myTeams.teams} profileId={profile.id} />
           <div className="max-w-3xl mx-auto">
             <NextPlayCard />
