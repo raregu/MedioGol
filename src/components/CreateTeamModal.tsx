@@ -176,7 +176,8 @@ export const CreateTeamModal = ({ championship, onClose, onSuccess }: CreateTeam
 
       if (regError) throw regError;
 
-      const { error: teamError } = await supabase
+      // Si quien lo agrega administra la serie, el servidor lo deja habilitado de inmediato
+      const { data: created, error: teamError } = await supabase
         .from('teams')
         .insert({
           championship_id: championship.id,
@@ -188,11 +189,19 @@ export const CreateTeamModal = ({ championship, onClose, onSuccess }: CreateTeam
           stamina: 100,
           captain_confirmed: false,
           is_enabled: false,
-        });
+        })
+        .select('is_enabled, captain_confirmed')
+        .single();
 
       if (teamError) throw teamError;
 
-      alert(`El equipo ${selectedBaseTeam.name} ha sido registrado. Se ha enviado una notificación al capitán para que confirme su participación.`);
+      alert(
+        created?.is_enabled
+          ? created.captain_confirmed
+            ? `${selectedBaseTeam.name} quedó inscrito y habilitado.`
+            : `${selectedBaseTeam.name} quedó inscrito y habilitado. Su capitán recibió una invitación para confirmar su rol.`
+          : `El equipo ${selectedBaseTeam.name} ha sido registrado. Se ha enviado una notificación al capitán para que confirme su participación.`
+      );
       onSuccess();
       onClose();
     } catch (err: any) {
