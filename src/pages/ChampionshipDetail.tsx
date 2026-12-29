@@ -159,10 +159,12 @@ export const ChampionshipDetail = () => {
       if (champData?.league_id) {
         const [{ data: leagueData }, { data: siblings }] = await Promise.all([
           supabase.from('leagues').select('*').eq('id', champData.league_id).maybeSingle(),
-          supabase.from('championships').select('id, name, series_name, display_order').eq('league_id', champData.league_id).order('display_order').order('name'),
+          supabase.from('championships').select('id, name, series_name, display_order, season').eq('league_id', champData.league_id).order('display_order').order('name'),
         ]);
         setLeague(leagueData);
-        setLeagueSeries((siblings || []) as Championship[]);
+        // Series hermanas de la misma temporada que esta serie
+        const ownSeason = champData.season ?? leagueData?.season ?? null;
+        setLeagueSeries(((siblings || []) as Championship[]).filter((c) => (c.season ?? leagueData?.season ?? null) === ownSeason));
       } else {
         setLeague(null);
         setLeagueSeries([]);
@@ -561,7 +563,7 @@ export const ChampionshipDetail = () => {
           </div>
         )}
 
-        {league && <LeagueBanner league={league} series={leagueSeries} currentId={championship.id} />}
+        {league && <LeagueBanner league={league} series={leagueSeries} currentId={championship.id} season={championship.season ?? null} />}
 
         {leagueNotice && <LeagueNoticeBar notice={leagueNotice} showBody className="rounded-r-xl shadow-sm" />}
 
