@@ -19,6 +19,8 @@ import {
   seriesStandings,
 } from '../utils/leagueStandings';
 import { LeagueManageModal } from '../components/admin/LeagueManageModal';
+import { SeasonWizard } from '../components/league/SeasonWizard';
+import { seasonOf, sortSeasons } from '../utils/seasons';
 import { LeagueChat } from '../components/LeagueChat';
 import { LeagueWall } from '../components/league/LeagueWall';
 import { LeaguePlayoffs } from '../components/league/LeaguePlayoffs';
@@ -40,6 +42,7 @@ import {
   Trophy,
   Users,
   Printer,
+  CalendarRange,
 } from 'lucide-react';
 
 type Tab = 'playoffs' | 'general' | 'series' | 'fechas' | 'clubes';
@@ -78,6 +81,10 @@ export const LeagueDetail = () => {
   const [phaseId, setPhaseId] = useState<string>('all');
   const [round, setRound] = useState<number | null>(null);
   const [showManage, setShowManage] = useState(false);
+  const [showSeason, setShowSeason] = useState(false);
+  // Temporada que se está viendo (?temporada=2026); por defecto la actual de la liga
+  const [season, setSeason] = useState<string | null>(() => new URLSearchParams(window.location.search).get('temporada'));
+  const [seasons, setSeasons] = useState<string[]>([]);
 
   const fetchData = async () => {
     if (!leagueId) return;
@@ -92,10 +99,15 @@ export const LeagueDetail = () => {
         supabase.from('league_phases').select('*').eq('league_id', leagueId).order('display_order').order('round_from'),
         supabase.from('league_adjustments').select('*').eq('league_id', leagueId).order('applied_on'),
       ]);
-      const seriesList = (champs || []) as Championship[];
+      const allSeries = (champs || []) as Championship[];
+      const current = leagueData.season ?? null;
+      const list = sortSeasons(allSeries.map((c) => seasonOf(c, current)), current);
+      setSeasons(list);
+      const shown = season && list.includes(season) ? season : current ?? list[0] ?? null;
+      const seriesList = allSeries.filter((c) => seasonOf(c, current) === shown);
       setSeries(seriesList);
       setPhases((phaseData || []) as LeaguePhase[]);
-      setAdjustments((adjData || []) as LeagueAdjustment[]);
+      setAdjustments(((adjData || []) as LeagueAdjustment[]).filter((a) => (a.season ?? current) === shown));
 
       const ids = seriesList.map((c) => c.id);
       if (ids.length) {
@@ -133,7 +145,19 @@ export const LeagueDetail = () => {
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leagueId]);
+  }, [leagueId, season]);
+
+  const pickSeason = (s: string) => {
+    const url = new URL(window.location.href);
+    if (league?.season && s === league.season) url.searchParams.delete('temporada');
+    else url.searchParams.set('temporada', s);
+    window.history.replaceState(null, '', url.toString());
+    setRound(null);
+    tabChosen.current = false;
+    setSeason(s);
+  };
+  const shownSeason = season && seasons.includes(season) ? season : league?.season ?? seasons[0] ?? null;
+  const pastSeason = !!league?.season && !!shownSeason && shownSeason !== league.season;
 
   const canManage = !!profile && !!league && (profile.role === 'admin_sistema' || league.admin_id === profile.id);
   // Tesorero de la liga: ve el acceso a la caja aunque no administre la liga
@@ -238,9 +262,27 @@ export const LeagueDetail = () => {
               </div>
             )}
             <div className="flex-1 min-w-[220px]">
-              <p className="text-xs font-bold tracking-widest uppercase text-emerald-300">
-                Liga{league.season ? ` · Temporada ${league.season}` : ''}
-              </p>
+              {seasons.length > 1 ? (
+                <label className="inline-flex items-center gap-1.5 rounded-full bg-white/15 pl-3 pr-1 py-0.5 text-[14px] font-semibold text-white">
+                  <span className="sr-only">Temporada</span>
+                  <select
+                    value={shownSeason ?? ''}
+                    onChange={(e) => pickSeason(e.target.value)}
+                    className="bg-transparent text-white font-semibold text-[16px] pr-6 py-1 outline-none cursor-pointer [&>option]:text-mg-ink"
+                  >
+                    {seasons.map((s) => (
+                      <option key={s} value={s}>
+                        Temporada {s}
+                        {s === league.season ? ' (actual)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p className="text-xs font-bold tracking-widest uppercase text-emerald-300">
+                  Liga{league.season ? ` · Temporada ${league.season}` : ''}
+                </p>
+              )}
               {inPlayoffs && (
                 <button
                   type="button"
@@ -271,6 +313,11 @@ export const LeagueDetail = () => {
                 <a href={league.website_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white text-emerald-950 font-bold text-sm hover:bg-emerald-50">
                   <Globe className="h-4 w-4" /> Sitio web
                 </a>
+              )}
+              {canManage && (
+                <button onClick={() => setShowSeason(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white text-emerald-950 font-bold text-sm hover:bg-emerald-50">
+                  <CalendarRange className="h-4 w-4" aria-hidden="true" /> Temporadas
+                </button>
               )}
               {canManage && (
                 <button onClick={() => setShowManage(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-400 text-amber-950 font-bold text-sm hover:bg-amber-300">
@@ -322,6 +369,17 @@ export const LeagueDetail = () => {
             ))}
           </nav>
         </section>
+
+        {pastSeason && (
+          <p className="rounded-mg-lg border border-mg-line px-4 py-3 text-[14px] text-mg-muted flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="flex-1 min-w-[200px]">
+              Estás viendo la temporada {shownSeason}, ya terminada.
+            </span>
+            <button type="button" onClick={() => pickSeason(league.season!)} className="font-semibold text-mg-pitch min-h-[36px]">
+              Ver temporada {league.season}
+            </button>
+          </p>
+        )}
 
         <RegisterGate leagueId={league.id} leagueName={league.name}>
         <LeagueWall leagueId={league.id} canManage={canManage} />
@@ -661,6 +719,18 @@ export const LeagueDetail = () => {
       <LeagueChat
         data={league ? { league, series, teams, matches, phases, adjustments, encounters } : null}
       />
+
+      {showSeason && (
+        <SeasonWizard
+          leagueId={league.id}
+          leagueName={league.name}
+          onClose={() => setShowSeason(false)}
+          onStarted={(s) => {
+            setShowSeason(false);
+            window.location.href = `/league/${league.id}?temporada=${encodeURIComponent(s)}`;
+          }}
+        />
+      )}
 
       {showManage && (
         <LeagueManageModal
