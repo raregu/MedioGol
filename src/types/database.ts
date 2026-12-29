@@ -112,6 +112,8 @@ export interface ValidationLog {
 
 export interface Championship {
   id: string;
+  /** Suma en la tabla general de la liga (migración 20261231160000) */
+  in_general_table?: boolean;
   /** Temporada (migración 20261229120000), por ejemplo '2026' */
   season?: string | null;
   name: string;
@@ -403,6 +405,8 @@ export type LeagueStatus = 'draft' | 'active' | 'finished';
 export interface League {
   id: string;
   name: string;
+  /** La liga muestra tabla general (migración 20261231160000) */
+  general_table_enabled?: boolean;
   season?: string | null;
   description?: string | null;
   location?: string | null;
