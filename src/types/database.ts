@@ -253,7 +253,12 @@ export interface TeamInvitation {
 export interface Sanction {
   id: string;
   championship_id: string;
-  player_id: string;
+  /** Jugador con cuenta; si no tiene, se usa player_name */
+  player_id: string | null;
+  player_name?: string | null;
+  team_id?: string | null;
+  /** Fechas ya cumplidas de la suspensión */
+  rounds_served?: number;
   match_id?: string;
   type: SanctionType;
   reason: string;
