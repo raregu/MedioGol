@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Championship, League, LeagueAdjustment, LeaguePhase, LeagueStatus } from '../../types/database';
 import { useDebounce } from '../../utils/useDebounce';
 import { Plus, Trash2, X } from 'lucide-react';
+import { CreateChampionshipModal } from './CreateChampionshipModal';
 
 interface Props {
   league?: League | null;
@@ -54,6 +55,20 @@ export const LeagueManageModal = ({ league, onClose, onSaved }: Props) => {
   const [filter, setFilter] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [showNewSeries, setShowNewSeries] = useState(false);
+
+  // Serie recién creada desde aquí: se agrega a la lista ya marcada, sin perder lo que se estaba editando
+  const addCreatedSeries = async () => {
+    if (!league) return;
+    const { data } = await supabase.from('championships').select('*').eq('league_id', league.id).order('created_at', { ascending: false }).limit(20);
+    setSeriesRows((rows) => {
+      const ids = new Set(rows.map((r) => r.championship.id));
+      const fresh = ((data || []) as Championship[])
+        .filter((c) => !ids.has(c.id) && (c.season ?? league.season ?? null) === (league.season ?? null))
+        .map((c) => ({ championship: c, included: true, series_name: c.series_name || '', display_order: c.display_order ?? 0 }));
+      return [...rows, ...fresh];
+    });
+  };
 
   const debouncedFilter = useDebounce(filter.trim(), 300);
 
@@ -303,12 +318,29 @@ export const LeagueManageModal = ({ league, onClose, onSaved }: Props) => {
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h3 className="text-sm font-black uppercase tracking-wide text-emerald-800">Series</h3>
-                <p className="text-xs text-gray-600">Marca los campeonatos que forman parte de la liga. Busca entre los que administras y no están en otra liga (se muestran hasta 20).</p>
+                <p className="text-xs text-gray-600">Cada categoría de la liga (Primera, Senior, Sub-15…) es una serie. Crea una nueva o marca un campeonato que ya administras.</p>
               </div>
-              <input className={`${input} sm:max-w-[220px]`} placeholder="Buscar campeonatos" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrar campeonatos" />
+              {isEdit ? (
+                <button
+                  type="button"
+                  onClick={() => setShowNewSeries(true)}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700"
+                >
+                  <Plus className="h-4 w-4" /> Nueva serie
+                </button>
+              ) : null}
             </div>
+            {seriesRows.length > 0 && (
+              <input className={`${input} sm:max-w-[260px]`} placeholder="Buscar campeonatos que ya administras" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrar campeonatos" />
+            )}
             <div className="border border-gray-200 rounded-lg divide-y divide-gray-100">
-              {visibleSeries.length === 0 && <p className="p-4 text-sm text-gray-500">No hay campeonatos disponibles.</p>}
+              {visibleSeries.length === 0 && (
+                <p className="p-4 text-sm text-gray-600">
+                  {isEdit
+                    ? 'Esta liga aún no tiene series. Toca "Nueva serie" para crear la primera.'
+                    : 'Guarda la liga y enseguida podrás crear su primera serie.'}
+                </p>
+              )}
               {visibleSeries.map((r) => (
                 <div key={r.championship.id} className="p-3 flex flex-wrap items-center gap-3">
                   <label className="flex items-center gap-2 flex-1 min-w-[220px] text-sm">
@@ -447,11 +479,21 @@ export const LeagueManageModal = ({ league, onClose, onSaved }: Props) => {
               Cancelar
             </button>
             <button type="button" onClick={save} disabled={saving} className="px-5 py-2.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 disabled:opacity-50">
-              {saving ? 'Guardando…' : 'Guardar'}
+              {saving ? 'Guardando…' : isEdit ? 'Guardar' : 'Crear liga y seguir'}
             </button>
           </div>
         </div>
       </div>
+      {showNewSeries && league && (
+        <CreateChampionshipModal
+          fixedLeague={{ id: league.id, name: league.name }}
+          onClose={() => setShowNewSeries(false)}
+          onSuccess={() => {
+            setShowNewSeries(false);
+            addCreatedSeries();
+          }}
+        />
+      )}
     </div>
   );
 };
