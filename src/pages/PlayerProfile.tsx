@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
+import { ClaimProfileCard } from '../components/claim/ClaimProfileCard';
 import { User, Calendar, TrendingUp, Award, MessageSquare, Star, Upload, Send, Shield, CheckCircle2, XCircle, Clock, QrCode } from 'lucide-react';
 import { PlayerCard } from '../components/PlayerCard';
 
@@ -392,6 +393,7 @@ export const PlayerProfile = () => {
           </div>
 
           <div className="flex-1 space-y-6">
+            {user?.id === playerId && <ClaimProfileCard onLinked={fetchPlayerData} />}
             {/* Header Card with Gradient */}
             <div className="bg-gradient-to-br from-emerald-600 to-emerald-800 rounded-2xl shadow-2xl overflow-hidden">
               <div className="p-8">
