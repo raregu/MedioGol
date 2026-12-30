@@ -24,6 +24,7 @@ import { HomeChampionship } from '../types/home';
 import { HomeSearch } from '../components/HomeSearch';
 import { MyTeamHub } from '../components/home/MyTeamHub';
 import { useMyTeamsHome } from '../hooks/useMyTeamsHome';
+import { ClaimProfileCard } from '../components/claim/ClaimProfileCard';
 import { useHomeRedirect } from '../hooks/useHomeRedirect';
 import { Crest } from '../components/home/MyTeamHub';
 import { SeasonRosterPrompt } from '../components/season/SeasonRosterPrompt';
@@ -66,6 +67,13 @@ export const Home = () => {
 
   // Visitantes y usuarios sin rol de administración ven la invitación a organizar
   const canAskOrganizer = !profile || profile.role === 'usuario' || profile.role === 'capitan';
+  // Jugadores con cuenta: invitación a unir su cuenta con la ficha que cargó su liga
+  const claimCard =
+    profile && (profile.role === 'usuario' || profile.role === 'capitan') ? (
+      <div className="max-w-3xl">
+        <ClaimProfileCard variant="home" userId={profile.id} onLinked={() => window.location.reload()} />
+      </div>
+    ) : null;
   // Visitantes y usuarios que todavía no juegan en ningún equipo ven la invitación para jugadores
   const canAskPlayer = !profile || !career;
   const canCreateTeam = (c: HomeChampionship) => !!profile && (profile.role === 'admin_sistema' || c.admin_id === profile.id);
@@ -90,6 +98,7 @@ export const Home = () => {
             <AdminOnboardingCard status={onboarding.data} onHide={() => onboarding.setHidden(true)} saving={onboarding.saving} />
           )}
           {endedBanner}
+          {claimCard && <div className="max-w-3xl mx-auto">{claimCard}</div>}
           <div className="max-w-3xl mx-auto empty:hidden">
             <SeasonRosterPrompt />
           </div>
@@ -106,6 +115,7 @@ export const Home = () => {
     <Layout>
       <div className="space-y-10 font-sans text-mg-ink">
         {endedBanner}
+        {claimCard}
         {profile ? (
           <div className="max-w-2xl">
             <HomeSearch />
