@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../types/database';
+import { getPickedLeague } from '../utils/homePreference';
 
 export interface EndedLeague {
   league_id: string;
@@ -27,6 +28,20 @@ export const useHomeRedirect = (profile: Profile | null) => {
     let alive = true;
 
     const run = async () => {
+      // Varias ligas: la elegida en esta visita, o la pantalla para elegir
+      if (profile.home_mode === 'choose' && !all) {
+        const picked = getPickedLeague();
+        if (picked === 'all') {
+          setChecking(false);
+          return;
+        }
+        if (picked && (profile.home_league_ids ?? []).includes(picked)) {
+          window.location.replace(`/league/${picked}`);
+          return;
+        }
+        window.location.replace('/elegir-liga');
+        return;
+      }
       if (profile.home_mode === 'league' && profile.home_league_id) {
         const { data } = await supabase.rpc('my_home_league');
         if (!alive) return;
@@ -50,7 +65,7 @@ export const useHomeRedirect = (profile: Profile | null) => {
     return () => {
       alive = false;
     };
-  }, [profile?.id, profile?.home_mode, profile?.home_league_id, profile?.onboarded_at, profile?.role]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile?.id, profile?.home_mode, profile?.home_league_id, profile?.home_league_ids?.join(','), profile?.onboarded_at, profile?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { checking, ended };
 };
