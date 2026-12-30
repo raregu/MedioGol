@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { saveHomePreference } from '../../utils/homePreference';
+import { saveHomePreference, setPickedLeague } from '../../utils/homePreference';
 
 /**
  * Franja sobre la portada de la liga para quien eligió "Solo esta liga" en el registro guiado:
@@ -13,7 +13,29 @@ export const HomeLeagueBar = ({ leagueId, leagueName }: { leagueId: string; leag
   const [busy, setBusy] = useState(false);
   const [welcome, setWelcome] = useState(() => new URLSearchParams(window.location.search).get('bienvenida') === '1');
 
-  if (!profile || profile.home_mode !== 'league' || !profile.home_league_id) return null;
+  if (!profile) return null;
+
+  // Varias ligas: en una de las suyas, acceso para cambiar a otra de sus ligas
+  if (profile.home_mode === 'choose') {
+    if (!(profile.home_league_ids ?? []).includes(leagueId)) return null;
+    return (
+      <section aria-label="Tus ligas" className="rounded-mg-lg bg-mg-surface-2 px-4 py-3 text-[14px] text-mg-muted flex flex-wrap items-center gap-x-4 gap-y-1">
+        <p className="flex-1 min-w-[220px]">Estás en {leagueName}, una de tus ligas.</p>
+        <span className="flex gap-4 font-semibold">
+          <a
+            href="/elegir-liga"
+            onClick={() => setPickedLeague(null)}
+            className="text-mg-pitch min-h-[36px] inline-flex items-center"
+          >
+            Ir a otra de mis ligas
+          </a>
+          <a href="/bienvenida?cambiar=1" className="text-mg-pitch min-h-[36px] inline-flex items-center">Cambiar mis ligas</a>
+        </span>
+      </section>
+    );
+  }
+
+  if (profile.home_mode !== 'league' || !profile.home_league_id) return null;
 
   const mine = profile.home_league_id === leagueId;
 
