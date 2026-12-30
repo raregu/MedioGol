@@ -21,6 +21,7 @@ import { Treasury } from './pages/Treasury';
 import { Organize } from './pages/Organize';
 import { Plans } from './pages/Plans';
 import { Welcome } from './pages/Welcome';
+import { ChooseLeague } from './pages/ChooseLeague';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { ResetPassword } from './pages/ResetPassword';
 import { ConfirmEmail } from './pages/ConfirmEmail';
@@ -77,6 +78,7 @@ function App() {
   if (currentPath === '/organizar') return <Organize />;
   if (currentPath === '/planes') return <Plans />;
   if (currentPath === '/bienvenida') return <Welcome />;
+  if (currentPath === '/elegir-liga') return <ChooseLeague />;
 
   return <Home />;
 }
