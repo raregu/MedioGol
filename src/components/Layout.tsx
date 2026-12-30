@@ -6,6 +6,7 @@ import { useMyPlayGroups } from '../hooks/usePlayGroups';
 import { usePendingOrganizerRequests } from '../hooks/useOrganizerRequests';
 import { AdminAssistant } from './AdminAssistant';
 import { MobileTabBar } from './MobileTabBar';
+import { NavMore } from './NavMore';
 import { CaptainNotificationsModal } from './CaptainNotificationsModal';
 import { ContactRequestsModal } from './ContactRequestsModal';
 import { useNewContactRequests } from '../hooks/useContactRequests';
@@ -151,10 +152,12 @@ export const Layout = ({ children }: LayoutProps) => {
                 <Layers className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                 Ligas
               </a>
+              {!profile && (
               <a href="/teams" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
                 <Users className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                 Equipos
               </a>
+              )}
               {profile && (
                 <>
                   <a href="/my-teams" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2 relative">
@@ -179,20 +182,6 @@ export const Layout = ({ children }: LayoutProps) => {
                     <MessageSquare className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
                     Mensajes
                   </a>
-                  <a href="/live-matches" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
-                    <Trophy className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
-                    Eventos
-                  </a>
-                  <a href="/credential" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
-                    <Shield className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
-                    Credencial
-                  </a>
-                  {['admin_sistema', 'admin_campeonato', 'encargado_turno'].includes(profile.role) && (
-                    <a href="/validate" className="px-2 xl:px-2.5 py-2 text-[14px] xl:text-[15px] whitespace-nowrap text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors font-semibold flex items-center gap-2">
-                      <Shield className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
-                      Validar
-                    </a>
-                  )}
                   {profile.role !== 'usuario' && profile.role !== 'encargado_turno' && (
                     <a
                       href={pendingOrganizerRequests > 0 ? '/admin?tab=solicitudes' : '/admin'}
@@ -208,6 +197,19 @@ export const Layout = ({ children }: LayoutProps) => {
                       )}
                     </a>
                   )}
+                  <NavMore
+                    items={[
+                      { href: '/teams', label: 'Equipos', icon: <Users className="h-4 w-4" aria-hidden="true" /> },
+                      { href: '/live-matches', label: 'Eventos', icon: <Trophy className="h-4 w-4" aria-hidden="true" /> },
+                      { href: '/credential', label: 'Credencial', icon: <Shield className="h-4 w-4" aria-hidden="true" /> },
+                      ...(['admin_sistema', 'admin_campeonato', 'encargado_turno'].includes(profile.role)
+                        ? [{ href: '/validate', label: 'Validar credencial', icon: <Shield className="h-4 w-4" aria-hidden="true" /> }]
+                        : []),
+                      ...(profile.role !== 'admin_sistema'
+                        ? [{ href: '/planes', label: 'Planes', icon: <Tag className="h-4 w-4" aria-hidden="true" /> }]
+                        : []),
+                    ]}
+                  />
                 </>
               )}
               {!profile && (
@@ -216,7 +218,7 @@ export const Layout = ({ children }: LayoutProps) => {
                   Organiza tu liga
                 </a>
               )}
-              {(!profile || profile.role === 'admin_campeonato') && (
+              {!profile && (
                 <a
                   href="/planes"
                   className={`px-3 py-2 rounded-mg-md transition-colors font-bold flex items-center gap-2 whitespace-nowrap ${
