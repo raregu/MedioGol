@@ -1,4 +1,5 @@
 import { BarChart3, Flag, Home, Layers, LogIn, Menu, Search, Users, X } from 'lucide-react';
+import { currentHomeLeague } from '../utils/homePreference';
 import type { LucideIcon } from 'lucide-react';
 import { Profile } from '../types/database';
 
@@ -19,13 +20,14 @@ type Item = { href: string; label: string; icon: LucideIcon; badge?: number; mat
 export const MobileTabBar = ({ profile, menuOpen, onToggleMenu, pendingInvitations, pendingOrganizerRequests }: Props) => {
   const path = window.location.pathname;
   const isOrganizer = profile?.role === 'admin_sistema' || profile?.role === 'admin_campeonato';
+  const homeLeague = currentHomeLeague(profile);
 
   const items: Item[] = [
-    // "Solo esta liga": Inicio lleva a su liga
-    profile?.home_mode === 'league' && profile.home_league_id
-      ? { href: `/league/${profile.home_league_id}`, label: 'Mi liga', icon: Home, match: (p) => p === `/league/${profile.home_league_id}` }
+    // "Solo esta liga" (o la elegida al entrar, si tiene varias): Inicio lleva a su liga
+    homeLeague
+      ? { href: `/league/${homeLeague}`, label: 'Mi liga', icon: Home, match: (p) => p === `/league/${homeLeague}` }
       : { href: '/', label: 'Inicio', icon: Home, match: (p) => p === '/' },
-    { href: '/leagues', label: 'Ligas', icon: Layers, match: (p) => p === '/leagues' || (p.startsWith('/league/') && !p.endsWith(`/${profile?.home_league_id}`)) },
+    { href: '/leagues', label: 'Ligas', icon: Layers, match: (p) => p === '/leagues' || (p.startsWith('/league/') && !p.endsWith(`/${homeLeague}`)) },
     { href: '/search', label: 'Buscar', icon: Search },
   ];
   if (!profile) {
