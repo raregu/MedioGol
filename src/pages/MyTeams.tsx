@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Layout } from '../components/Layout';
 import { SeasonRosterPrompt } from '../components/season/SeasonRosterPrompt';
 import { ProtectedRoute } from '../components/ProtectedRoute';
@@ -13,7 +13,70 @@ import EditBaseTeamModal from '../components/EditBaseTeamModal';
 import { PlayerManagement } from '../components/PlayerManagement';
 import { JoinTeamSection } from '../components/JoinTeamSection';
 import { PlayGroupsSection } from '../components/playgroups/NextPlayCard';
-import { Users, Plus, Send, UserPlus, Trophy, AlertCircle, Bell, CheckCircle, XCircle, Shield, Eye, EyeOff, ChevronDown, ChevronUp, Edit, Search, Wallet, PiggyBank } from 'lucide-react';
+import { Plus, Send, UserPlus, AlertCircle, CheckCircle, XCircle, Eye, EyeOff, ChevronDown, Edit, Search, Wallet, PiggyBank } from 'lucide-react';
+
+const BASE_PAGE = 20;
+const BASE_FILTER_MIN = 8;
+
+const btnPrimary =
+  'mg-press inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-mg-md bg-mg-pitch text-mg-on-pitch font-bold text-[15px] hover:bg-mg-pitch-deep disabled:opacity-50';
+const btnOutline =
+  'mg-press inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-mg-md border border-mg-line-strong bg-mg-bg text-mg-ink font-bold text-[15px] hover:border-mg-pitch disabled:opacity-50';
+const btnSmallPrimary =
+  'mg-press inline-flex items-center gap-1 min-h-[40px] px-3 rounded-mg-md bg-mg-pitch text-mg-on-pitch font-bold text-[14px] hover:bg-mg-pitch-deep';
+const btnSmallOutline =
+  'mg-press inline-flex items-center gap-1 min-h-[40px] px-3 rounded-mg-md border border-mg-line-strong bg-mg-bg text-mg-ink font-bold text-[14px] hover:border-mg-pitch';
+const btnGhost =
+  'mg-press inline-flex items-center gap-1 min-h-[44px] px-2.5 rounded-mg-md text-[14px] font-bold text-mg-pitch hover:bg-mg-pitch-tint flex-none';
+const iconBtn =
+  'mg-press inline-flex items-center justify-center w-11 h-11 rounded-mg-md text-mg-muted hover:text-mg-ink hover:bg-mg-surface flex-none';
+const listBox = 'rounded-mg-lg shadow-mg-card bg-mg-bg divide-y divide-mg-line overflow-hidden';
+
+function SectionTitle({ id, title, count }: { id: string; title: string; count?: number }) {
+  return (
+    <h2 id={id} className="font-display font-extrabold text-[26px] leading-tight text-mg-ink mb-3">
+      {title}
+      {count !== undefined && <span className="text-mg-muted font-bold"> {count}</span>}
+    </h2>
+  );
+}
+
+function TeamCrest({ url, name }: { url?: string | null; name?: string | null }) {
+  if (url) {
+    return <img src={url} alt="" width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 object-contain flex-none" />;
+  }
+  const initial = (name || '?').trim().charAt(0).toUpperCase();
+  return (
+    <span aria-hidden="true" className="w-11 h-11 rounded-mg-md bg-mg-pitch-tint text-mg-pitch-deep font-display font-black text-[20px] flex items-center justify-center flex-none">
+      {initial}
+    </span>
+  );
+}
+
+function ExpandButton({ open, onClick, label }: { open: boolean; onClick: () => void; label: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-expanded={open} aria-label={label} title={label} className={iconBtn}>
+      <ChevronDown className={`h-5 w-5 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+    </button>
+  );
+}
+
+type ChipTone = 'pitch' | 'gold' | 'danger' | 'neutral';
+const chipTone: Record<ChipTone, string> = {
+  pitch: 'bg-mg-pitch-tint text-mg-pitch-deep',
+  gold: 'bg-mg-gold/25 text-mg-gold-ink',
+  danger: 'bg-mg-danger-tint text-mg-danger',
+  neutral: 'bg-mg-surface-2 text-mg-muted',
+};
+function Chip({ tone, children }: { tone: ChipTone; children: ReactNode }) {
+  return <span className={`inline-flex items-center px-2 py-0.5 rounded-mg-sm text-[12px] font-bold ${chipTone[tone]}`}>{children}</span>;
+}
+
+function StatusChip({ status, female }: { status?: string | null; female: boolean }) {
+  if (status === 'accepted') return <Chip tone="pitch">{female ? 'Aceptada' : 'Aceptado'}</Chip>;
+  if (status === 'rejected') return <Chip tone="danger">{female ? 'Rechazada' : 'Rechazado'}</Chip>;
+  return <Chip tone="gold">Pendiente</Chip>;
+}
 
 interface CaptainInvitation {
   id: string;
@@ -61,6 +124,8 @@ export const MyTeams = () => {
   const [captainTotal, setCaptainTotal] = useState(0);
   const [loadingMoreCaptain, setLoadingMoreCaptain] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [baseFilter, setBaseFilter] = useState('');
+  const [baseLimit, setBaseLimit] = useState(BASE_PAGE);
   const requestRef = useRef(0);
 
   // Depende del id (no del objeto profile, que cambia en cada refresco de sesión y relanzaba toda la carga)
@@ -364,11 +429,21 @@ export const MyTeams = () => {
     });
   };
 
+  const pendingReceived = receivedInvitations.filter((inv) => inv.status === 'pending');
+  const filteredBase = useMemo(() => {
+    const q = baseFilter.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (!q) return baseTeams;
+    return baseTeams.filter((t) =>
+      (t.name || '').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)
+    );
+  }, [baseTeams, baseFilter]);
+  const visibleBase = filteredBase.slice(0, baseLimit);
+
   if (loading) {
     return (
       <Layout>
         <div className="flex items-center justify-center min-h-[60vh]">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
+          <div role="status" aria-label="Cargando tus equipos" className="animate-spin rounded-full h-10 w-10 border-2 border-mg-line border-t-mg-pitch"></div>
         </div>
       </Layout>
     );
@@ -377,14 +452,14 @@ export const MyTeams = () => {
   if (loadError) {
     return (
       <Layout>
-        <div role="alert" className="max-w-xl mx-auto mt-12 bg-red-50 border border-red-200 rounded-2xl p-6 text-center">
-          <p className="font-semibold text-gray-900 mb-4">{loadError}</p>
+        <div role="alert" className="max-w-xl mx-auto mt-12 bg-mg-danger-tint rounded-mg-lg p-6 text-center">
+          <p className="font-semibold text-mg-ink mb-4">{loadError}</p>
           <button
             onClick={() => {
               setLoading(true);
               fetchMyTeams();
             }}
-            className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700"
+            className={btnPrimary}
           >
             Reintentar
           </button>
@@ -396,34 +471,32 @@ export const MyTeams = () => {
   return (
     <ProtectedRoute>
       <Layout>
-        <div className="space-y-8">
+        <div className="space-y-10">
           <SeasonRosterPrompt />
-          <div className="flex items-center justify-between">
+          <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="text-4xl font-bold text-gray-900 mb-2">Mis Equipos</h1>
-              <p className="text-gray-600 text-lg">Gestiona tus equipos y jugadores</p>
+              <h1 className="font-display font-black text-[40px] sm:text-[48px] leading-[0.95] text-mg-ink">Mis equipos</h1>
+              <p className="text-[16px] text-mg-muted mt-2">Tus equipos, sus jugadores y tus partidos.</p>
             </div>
             <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => setShowJoinSearch(!showJoinSearch)}
-                className="flex items-center gap-2 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium text-sm"
+                aria-expanded={showJoinSearch}
+                className={`${btnOutline} flex-1 sm:flex-none`}
               >
-                <Search className="h-4 w-4" />
+                <Search className="h-4 w-4" aria-hidden="true" />
                 Buscar equipo
               </button>
-              <button
-                onClick={() => setShowCreateBaseTeamModal(true)}
-                className="flex items-center gap-2 px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors font-medium"
-              >
-                <Plus className="h-5 w-5" />
-                Crear Equipo
+              <button type="button" onClick={() => setShowCreateBaseTeamModal(true)} className={`${btnPrimary} flex-1 sm:flex-none`}>
+                <Plus className="h-5 w-5" aria-hidden="true" />
+                Crear equipo
               </button>
             </div>
-          </div>
+          </header>
 
           <PlayGroupsSection />
 
-          {/* Sección de búsqueda / bienvenida */}
           {(baseTeams.length === 0 || showJoinSearch) && (
             <JoinTeamSection
               onCreateTeam={() => {
@@ -437,492 +510,330 @@ export const MyTeams = () => {
             />
           )}
 
-          {/* Sección Mis Equipos Base — solo si tiene equipos */}
-          {baseTeams.length > 0 && (
-          <div className="bg-gradient-to-r from-blue-50 to-blue-100 border border-blue-200 rounded-xl p-6">
-            <div className="flex items-start gap-4 mb-4">
-              <Users className="h-6 w-6 text-blue-600 flex-shrink-0 mt-1" />
-              <div className="flex-1">
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">Mis Equipos Base ({baseTeams.length})</h2>
-                <p className="text-gray-700 mb-4">
-                  Estos son tus equipos. Los administradores de campeonatos pueden invitarte a registrarlos en sus competiciones.
-                </p>
-              </div>
-            </div>
+          {captainInvitations.length > 0 && (
+            <section aria-labelledby="mt-capinv" className="rounded-mg-lg border-2 border-mg-pitch p-5">
+              <SectionTitle id="mt-capinv" title="Te invitaron a ser capitán" count={captainInvitations.length} />
+              <p className="text-[15px] text-mg-muted -mt-2 mb-4">Acepta para poder manejar la nómina y los pagos del equipo.</p>
+              <ul className="divide-y divide-mg-line">
+                {captainInvitations.map((invitation) => (
+                  <li key={invitation.id} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-[17px] text-mg-ink truncate">{invitation.team?.name}</p>
+                      <p className="text-[14px] text-mg-muted truncate">{invitation.team?.championship?.name}</p>
+                      {invitation.content && <p className="text-[14px] text-mg-ink mt-1.5">{invitation.content}</p>}
+                      <p className="text-[13px] text-mg-muted mt-1">Recibida el {new Date(invitation.created_at).toLocaleDateString('es-CL')}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => confirmCaptainRole(invitation.team_id)} className={`${btnPrimary} flex-1 sm:flex-none`}>
+                        <CheckCircle className="h-4 w-4" aria-hidden="true" /> Aceptar
+                      </button>
+                      <button type="button" onClick={() => rejectCaptainRole(invitation.team_id)} className={`${btnOutline} flex-1 sm:flex-none`}>
+                        <XCircle className="h-4 w-4" aria-hidden="true" /> Rechazar
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-            {baseTeams.length === 0 ? (
-              <div className="bg-white rounded-lg p-8 text-center">
-                <Users className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                <p className="text-gray-600 mb-4">No has creado ningún equipo aún.</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {baseTeams.map((team) => (
-                  <div
-                    key={team.id}
-                    className={`bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow ${team.status === 'inactive' ? 'opacity-60' : ''}`}
-                  >
-                    <div className="p-5">
-                      <div className="flex items-start gap-3 mb-3">
-                        {team.logo_url ? (
-                          <img
-                            src={team.logo_url}
-                            alt={team.name}
-                            className="w-14 h-14 rounded object-cover"
-                          />
-                        ) : (
-                          <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded flex items-center justify-center">
-                            <Users size={28} className="text-white" />
-                          </div>
-                        )}
-                        <div className="flex-1">
-                          <h3 className="font-bold text-lg text-gray-900">{team.name}</h3>
-                          {team.status === 'inactive' && (
-                            <span className="inline-block mt-1 px-2 py-0.5 bg-red-100 text-red-800 text-xs font-medium rounded">
-                              Inactivo
-                            </span>
+          {pendingReceived.length > 0 && (
+            <section aria-labelledby="mt-plinv">
+              <SectionTitle id="mt-plinv" title="Te invitaron a jugar" count={pendingReceived.length} />
+              <ul className={listBox}>
+                {pendingReceived.map((invitation) => (
+                  <li key={invitation.id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-[16px] text-mg-ink truncate">{invitation.team?.name}</p>
+                      <p className="text-[14px] text-mg-muted truncate">
+                        {[invitation.team?.championship?.name, invitation.invited_by_user?.full_name && `invita ${invitation.invited_by_user.full_name}`].filter(Boolean).join(', ')}
+                      </p>
+                      {invitation.message && <p className="text-[14px] text-mg-ink mt-1">"{invitation.message}"</p>}
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => respondToInvitation(invitation.id, true)} className={`${btnPrimary} flex-1 sm:flex-none`}>Aceptar</button>
+                      <button type="button" onClick={() => respondToInvitation(invitation.id, false)} className={`${btnOutline} flex-1 sm:flex-none`}>Rechazar</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {teams.length > 0 && (
+            <section aria-labelledby="mt-cap" className="space-y-4">
+              <SectionTitle id="mt-cap" title="Soy capitán" count={Math.max(captainTotal, teams.length)} />
+              <ul className={listBox}>
+                {teams.map((team) => {
+                  const open = expandedCaptainTeams.has(team.id);
+                  return (
+                    <li key={team.id}>
+                      <div className="flex items-center gap-3 p-3 sm:p-4">
+                        <TeamCrest url={team.logo_url} name={team.name} />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-[16px] text-mg-ink truncate">{team.name}</p>
+                          <p className="text-[14px] text-mg-muted truncate">
+                            {team.championship?.name}
+                            <span aria-hidden="true"> </span>
+                            <span className="whitespace-nowrap">({playerCountOf(team)} jug.)</span>
+                          </p>
+                          {(!team.captain_confirmed || !team.is_enabled) && (
+                            <div className="flex gap-1.5 mt-1">
+                              {!team.captain_confirmed && <Chip tone="gold">Falta que aceptes</Chip>}
+                              {!team.is_enabled && <Chip tone="danger">Deshabilitado</Chip>}
+                            </div>
                           )}
-                          {team.founded_date && (
-                            <p className="text-xs text-gray-500">
-                              Fundado: {new Date(team.founded_date).toLocaleDateString()}
+                        </div>
+                        {team.captain_confirmed && (
+                          <a href={`/pagos?team=${team.id}`} className={btnGhost}>
+                            <Wallet className="h-4 w-4" aria-hidden="true" />
+                            <span className="hidden sm:inline">Estado de cuenta</span>
+                            <span className="sm:hidden">Pagos</span>
+                          </a>
+                        )}
+                        <ExpandButton open={open} onClick={() => toggleCaptainTeam(team.id)} label={open ? 'Ocultar jugadores' : 'Ver jugadores'} />
+                      </div>
+
+                      {open && (
+                        <div className="border-t border-mg-line bg-mg-surface p-4">
+                          {team.captain_confirmed ? (
+                            <>
+                              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <h3 className="font-bold text-[15px] text-mg-ink">Jugadores</h3>
+                                <div className="flex gap-2">
+                                  <button type="button" onClick={() => setRosterTeam({ id: team.id, name: team.name })} className={btnSmallOutline}>
+                                    Nómina
+                                  </button>
+                                  <button type="button" onClick={() => handleAddPlayer(team)} className={btnSmallOutline}>
+                                    <Plus className="h-4 w-4" aria-hidden="true" /> Agregar
+                                  </button>
+                                  <button type="button" onClick={() => handleInvitePlayer(team)} className={btnSmallPrimary}>
+                                    <UserPlus className="h-4 w-4" aria-hidden="true" /> Invitar
+                                  </button>
+                                </div>
+                              </div>
+                              {!players[team.id] ? (
+                                <p className="text-[14px] text-mg-muted text-center py-4">Cargando jugadores…</p>
+                              ) : players[team.id].length === 0 ? (
+                                <p className="text-[14px] text-mg-muted text-center py-4">Todavía no hay jugadores. Agrégalos o invítalos.</p>
+                              ) : (
+                                <ul className="rounded-mg-md bg-mg-bg shadow-mg-card divide-y divide-mg-line">
+                                  {players[team.id].map((player) => (
+                                    <li key={player.id} className="px-3 py-2.5 flex items-center gap-3">
+                                      <span className="mg-num w-8 text-center text-[18px] font-extrabold text-mg-pitch flex-none">{player.number || '–'}</span>
+                                      <div className="flex-1 min-w-0">
+                                        <p className="font-semibold text-[15px] text-mg-ink truncate">{player.name}</p>
+                                        <p className="text-[13px] text-mg-muted">{player.position || 'Sin posición'}</p>
+                                      </div>
+                                      <div className="flex gap-3 text-[13px] text-mg-muted tabular-nums flex-none">
+                                        <span title="Goles">{player.goals || 0} g</span>
+                                        <span title="Asistencias">{player.assists || 0} a</span>
+                                        {(player.yellow_cards || 0) > 0 && (
+                                          <span title="Amarillas" className="inline-flex items-center gap-1"><span className="inline-block w-2 h-3 rounded-[2px] bg-mg-gold" aria-hidden="true" />{player.yellow_cards}</span>
+                                        )}
+                                        {(player.red_cards || 0) > 0 && (
+                                          <span title="Rojas" className="inline-flex items-center gap-1"><span className="inline-block w-2 h-3 rounded-[2px] bg-mg-danger" aria-hidden="true" />{player.red_cards}</span>
+                                        )}
+                                      </div>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </>
+                          ) : (
+                            <p className="text-[14px] text-mg-muted text-center py-3 flex items-center justify-center gap-2">
+                              <AlertCircle className="h-4 w-4 flex-none" aria-hidden="true" />
+                              Acepta la capitanía arriba para manejar este equipo.
                             </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-2">
-                          <a
-                            href={`/tesoreria?team=${team.id}`}
-                            className="inline-flex items-center gap-1 min-h-[40px] px-2 text-sm font-bold text-mg-pitch hover:bg-mg-pitch-tint rounded-lg"
-                            title="Tesorería interna del equipo"
-                          >
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {teams.length < captainTotal && (
+                <div className="flex flex-col items-center gap-1">
+                  <button type="button" onClick={loadMoreCaptainTeams} disabled={loadingMoreCaptain} className={btnOutline}>
+                    {loadingMoreCaptain ? 'Cargando…' : 'Ver más equipos'}
+                  </button>
+                  <span className="text-[13px] text-mg-muted">Mostrando {teams.length} de {captainTotal}</span>
+                </div>
+              )}
+
+              {challenges.length > 0 && (
+                <div>
+                  <h3 className="font-bold text-[16px] text-mg-ink mb-2 flex items-center gap-2">
+                    <Send className="h-4 w-4 text-mg-pitch" aria-hidden="true" /> Desafíos ({challenges.length})
+                  </h3>
+                  <ul className={listBox}>
+                    {challenges.map((challenge) => {
+                      const isChallenged = !!(challenge as any).i_am_challenged;
+                      return (
+                        <li key={challenge.id} className="p-3 flex items-center justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-[15px] text-mg-ink truncate">
+                              {challenge.challenger_team?.name} vs {challenge.challenged_team?.name}
+                            </p>
+                            {challenge.message && <p className="text-[13px] text-mg-muted truncate">{challenge.message}</p>}
+                          </div>
+                          {challenge.status === 'pending' && isChallenged ? (
+                            <div className="flex gap-2 flex-none">
+                              <button type="button" onClick={() => respondToChallenge(challenge.id, true)} className={btnSmallPrimary}>Aceptar</button>
+                              <button type="button" onClick={() => respondToChallenge(challenge.id, false)} className={btnSmallOutline}>Rechazar</button>
+                            </div>
+                          ) : (
+                            <StatusChip status={challenge.status} female={false} />
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              {invitations.length > 0 && (
+                <div>
+                  <h3 className="font-bold text-[16px] text-mg-ink mb-2 flex items-center gap-2">
+                    <UserPlus className="h-4 w-4 text-mg-pitch" aria-hidden="true" /> Invitaciones enviadas ({invitations.length})
+                  </h3>
+                  <ul className={listBox}>
+                    {invitations.map((invitation) => (
+                      <li key={invitation.id} className="p-3 flex items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-[15px] text-mg-ink truncate">
+                            {invitation.invited_user?.full_name}, {invitation.team?.name}
+                          </p>
+                          <p className="text-[13px] text-mg-muted">{new Date(invitation.created_at).toLocaleDateString('es-CL')}</p>
+                        </div>
+                        <StatusChip status={invitation.status} female />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+
+          {(memberBaseTeams.length > 0 || memberChampTeams.length > 0) && (
+            <section aria-labelledby="mt-player" className="space-y-4">
+              <SectionTitle id="mt-player" title="Juego en" count={memberBaseTeams.length + memberChampTeams.length} />
+              <ul className={listBox}>
+                {memberBaseTeams.map((m: any) => (
+                  <li key={m.id} className="flex items-center gap-3 p-3 sm:p-4">
+                    <TeamCrest url={m.base_teams?.logo_url} name={m.base_teams?.name} />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-[16px] text-mg-ink truncate">{m.base_teams?.name}</p>
+                      <p className="text-[14px] text-mg-muted truncate">Equipo propio, capitán {m.base_teams?.owner?.full_name || 'sin nombre'}</p>
+                    </div>
+                    <a href={`/tesoreria?team=${m.base_team_id || m.base_teams?.id}`} className={btnGhost}>
+                      <PiggyBank className="h-4 w-4" aria-hidden="true" /> {m.role === 'captain' ? 'Tesorería' : 'Mis cuotas'}
+                    </a>
+                  </li>
+                ))}
+                {memberChampTeams.map((team: any) => (
+                  <li key={team.id} className="flex items-center gap-3 p-3 sm:p-4">
+                    <TeamCrest url={team.logo_url} name={team.name} />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-[16px] text-mg-ink truncate">{team.name}</p>
+                      <p className="text-[14px] text-mg-muted truncate">
+                        {team.championship?.name}
+                        {team.captain?.full_name ? `, capitán ${team.captain.full_name}` : ''}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {baseTeams.length > 0 && (
+            <section aria-labelledby="mt-base" className="space-y-4">
+              <SectionTitle id="mt-base" title="Equipos que administro" count={baseTeams.length} />
+              <p className="text-[15px] text-mg-muted -mt-2">Los organizadores de una liga pueden inscribirlos en sus campeonatos.</p>
+              {baseTeams.length > BASE_FILTER_MIN && (
+                <label className="relative block max-w-sm">
+                  <span className="sr-only">Buscar entre mis equipos</span>
+                  <Search className="h-4 w-4 text-mg-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={baseFilter}
+                    onChange={(e) => {
+                      setBaseFilter(e.target.value);
+                      setBaseLimit(BASE_PAGE);
+                    }}
+                    placeholder={`Buscar entre ${baseTeams.length} equipos`}
+                    className="w-full min-h-[44px] pl-9 pr-3 rounded-mg-md border border-mg-line-strong bg-mg-bg text-[16px] text-mg-ink placeholder:text-mg-muted focus:outline-none focus:ring-2 focus:ring-mg-focus"
+                  />
+                </label>
+              )}
+              {visibleBase.length === 0 ? (
+                <p className="text-[15px] text-mg-muted py-6 text-center rounded-mg-lg shadow-mg-card">Ningún equipo se llama así.</p>
+              ) : (
+                <ul className={listBox}>
+                  {visibleBase.map((team) => {
+                    const open = expandedBaseTeams.has(team.id);
+                    const inactive = team.status === 'inactive';
+                    return (
+                      <li key={team.id}>
+                        <div className={`flex items-center gap-3 p-3 sm:p-4 ${inactive ? 'opacity-60' : ''}`}>
+                          <TeamCrest url={team.logo_url} name={team.name} />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-[16px] text-mg-ink truncate">{team.name}</p>
+                            {team.description && <p className="text-[14px] text-mg-muted truncate">{team.description}</p>}
+                            {inactive && <div className="mt-1"><Chip tone="neutral">Desactivado</Chip></div>}
+                          </div>
+                          <a href={`/tesoreria?team=${team.id}`} className={btnGhost} title="Tesorería interna del equipo">
                             <PiggyBank className="h-4 w-4" aria-hidden="true" />
                             <span className="hidden sm:inline">Tesorería</span>
                           </a>
                           <button
+                            type="button"
                             onClick={() => {
                               setSelectedBaseTeam(team);
                               setShowEditBaseTeamModal(true);
                             }}
-                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                            className={iconBtn}
+                            aria-label={`Editar ${team.name}`}
                             title="Editar equipo"
                           >
-                            <Edit className="h-5 w-5" />
+                            <Edit className="h-5 w-5" aria-hidden="true" />
                           </button>
-                          <button
-                            onClick={() => toggleBaseTeamExpanded(team.id)}
-                            className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-                          >
-                            {expandedBaseTeams.has(team.id) ? (
-                              <ChevronUp className="h-5 w-5" />
-                            ) : (
-                              <ChevronDown className="h-5 w-5" />
-                            )}
-                          </button>
+                          <ExpandButton open={open} onClick={() => toggleBaseTeamExpanded(team.id)} label={open ? 'Ocultar jugadores' : 'Ver jugadores'} />
                         </div>
-                      </div>
-                      {team.description && (
-                        <p className="text-sm text-gray-600 mb-3 line-clamp-2">{team.description}</p>
-                      )}
-                      <div className="flex items-center justify-between text-xs text-gray-500 mb-3">
-                        <span>Creado: {new Date(team.created_at).toLocaleDateString()}</span>
-                      </div>
-                      <button
-                        onClick={() => toggleBaseTeamStatus(team.id, team.status || 'active')}
-                        className={`w-full py-2 rounded-lg transition-colors font-medium text-sm ${
-                          team.status === 'active'
-                            ? 'bg-red-50 text-red-700 hover:bg-red-100'
-                            : 'bg-green-50 text-green-700 hover:bg-green-100'
-                        }`}
-                      >
-                        {team.status === 'active' ? (
-                          <>
-                            <EyeOff className="inline h-4 w-4 mr-1" />
-                            Desactivar Equipo
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="inline h-4 w-4 mr-1" />
-                            Activar Equipo
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {expandedBaseTeams.has(team.id) && (
-                      <div className="border-t border-gray-200 p-5 bg-gray-50">
-                        <PlayerManagement baseTeamId={team.id} baseTeamName={team.name} />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          )} {/* fin baseTeams.length > 0 */}
-
-          {captainInvitations.length > 0 && (
-            <div className="bg-gradient-to-r from-amber-50 to-orange-100 border border-amber-300 rounded-xl p-6 shadow-lg">
-              <div className="flex items-start gap-4">
-                <Shield className="h-7 w-7 text-amber-600 flex-shrink-0 mt-1" />
-                <div className="flex-1">
-                  <h2 className="text-2xl font-bold text-gray-900 mb-2 flex items-center gap-2">
-                    Invitaciones de Capitanía ({captainInvitations.length})
-                  </h2>
-                  <p className="text-gray-700 mb-4">Has sido designado como capitán de estos equipos. Confirma tu participación para poder gestionarlos.</p>
-                  <div className="space-y-3">
-                    {captainInvitations.map((invitation) => (
-                      <div key={invitation.id} className="bg-white rounded-lg p-5 shadow-md border border-amber-200">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-2">
-                              <Trophy className="h-5 w-5 text-amber-600" />
-                              <p className="font-bold text-gray-900 text-lg">
-                                {invitation.team?.name}
-                              </p>
-                            </div>
-                            <p className="text-sm text-gray-600 mb-2">
-                              {invitation.team?.championship?.name}
-                            </p>
-                            <p className="text-sm text-gray-700 mt-2 bg-amber-50 p-3 rounded-lg">
-                              {invitation.content}
-                            </p>
-                            <p className="text-xs text-gray-500 mt-2">
-                              Invitación recibida: {new Date(invitation.created_at).toLocaleString('es-ES')}
-                            </p>
-                          </div>
-                          <div className="flex flex-col gap-2">
-                            <button
-                              onClick={() => confirmCaptainRole(invitation.team_id)}
-                              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 text-sm font-semibold shadow-md transition-all"
-                            >
-                              <CheckCircle className="h-4 w-4" />
-                              Aceptar
-                            </button>
-                            <button
-                              onClick={() => rejectCaptainRole(invitation.team_id)}
-                              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-red-600 to-rose-600 text-white rounded-lg hover:from-red-700 hover:to-rose-700 text-sm font-semibold shadow-md transition-all"
-                            >
-                              <XCircle className="h-4 w-4" />
-                              Rechazar
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {receivedInvitations.filter((inv) => inv.status === 'pending').length > 0 && (
-            <div className="bg-gradient-to-r from-blue-50 to-blue-100 border border-blue-200 rounded-xl p-6">
-              <div className="flex items-start gap-4">
-                <Bell className="h-6 w-6 text-blue-600 flex-shrink-0 mt-1" />
-                <div className="flex-1">
-                  <h2 className="text-xl font-bold text-gray-900 mb-2">
-                    Invitaciones de Jugador ({receivedInvitations.filter((inv) => inv.status === 'pending').length})
-                  </h2>
-                  <div className="space-y-3">
-                    {receivedInvitations
-                      .filter((inv) => inv.status === 'pending')
-                      .map((invitation) => (
-                        <div key={invitation.id} className="bg-white rounded-lg p-4 shadow-sm">
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1">
-                              <p className="font-semibold text-gray-900">
-                                {invitation.team?.name}
-                              </p>
-                              <p className="text-sm text-gray-600 mt-1">
-                                {invitation.team?.championship?.name}
-                              </p>
-                              <p className="text-sm text-gray-600 mt-1">
-                                Invitado por: {invitation.invited_by_user?.full_name}
-                              </p>
-                              {invitation.message && (
-                                <p className="text-sm text-gray-700 mt-2 italic">"{invitation.message}"</p>
-                              )}
-                            </div>
-                            <div className="flex gap-2">
+                        {open && (
+                          <div className="border-t border-mg-line bg-mg-surface p-4 space-y-4">
+                            <PlayerManagement baseTeamId={team.id} baseTeamName={team.name} />
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-mg-line">
+                              <span className="text-[13px] text-mg-muted">Creado el {new Date(team.created_at).toLocaleDateString('es-CL')}</span>
                               <button
-                                onClick={() => respondToInvitation(invitation.id, true)}
-                                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium"
+                                type="button"
+                                onClick={() => toggleBaseTeamStatus(team.id, team.status || 'active')}
+                                className={`mg-press inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-mg-md text-[14px] font-semibold ${
+                                  inactive ? 'text-mg-pitch hover:bg-mg-pitch-tint' : 'text-mg-danger hover:bg-mg-danger-tint'
+                                }`}
                               >
-                                Aceptar
-                              </button>
-                              <button
-                                onClick={() => respondToInvitation(invitation.id, false)}
-                                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium"
-                              >
-                                Rechazar
+                                {inactive ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+                                {inactive ? 'Activar equipo' : 'Desactivar equipo'}
                               </button>
                             </div>
                           </div>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* === SOY CAPITÁN EN CAMPEONATOS === */}
-          {teams.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <Trophy className="h-6 w-6 text-emerald-600" />
-                <h2 className="text-2xl font-bold text-gray-900">Soy Capitán ({captainTotal})</h2>
-              </div>
-
-              <div className="space-y-3">
-                {teams.map((team) => (
-                  <div key={team.id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="p-4">
-                      <div className="flex items-center gap-3">
-                        {team.logo_url ? (
-                          <img src={team.logo_url} alt={team.name} className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
-                        ) : (
-                          <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                            <Trophy className="h-6 w-6 text-white" />
-                          </div>
                         )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold text-gray-900">{team.name}</h3>
-                            {team.captain_confirmed ? (
-                              <span className="text-xs px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full font-medium">Capitán</span>
-                            ) : (
-                              <span className="text-xs px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-full font-medium">Pendiente confirmación</span>
-                            )}
-                            {!team.is_enabled && (
-                              <span className="text-xs px-2 py-0.5 bg-red-100 text-red-700 rounded-full font-medium">Deshabilitado</span>
-                            )}
-                          </div>
-                          <p className="text-sm text-gray-500 truncate">{team.championship?.name}</p>
-                        </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          <span className="text-sm text-gray-500">{playerCountOf(team)} jug.</span>
-                          {team.captain_confirmed && (
-                            <a
-                              href={`/pagos?team=${team.id}`}
-                              className="inline-flex items-center gap-1 min-h-[40px] px-2 text-sm font-bold text-mg-pitch hover:bg-mg-pitch-tint rounded-lg"
-                            >
-                              <Wallet className="h-4 w-4" aria-hidden="true" />
-                              <span className="hidden sm:inline">Estado de cuenta</span>
-                              <span className="sm:hidden">Pagos</span>
-                            </a>
-                          )}
-                          <button
-                            onClick={() => toggleCaptainTeam(team.id)}
-                            aria-expanded={expandedCaptainTeams.has(team.id)}
-                            aria-label={expandedCaptainTeams.has(team.id) ? 'Ocultar jugadores' : 'Ver jugadores'}
-                            className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-lg transition-colors"
-                          >
-                            {expandedCaptainTeams.has(team.id) ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {expandedCaptainTeams.has(team.id) && (
-                      <div className="border-t border-gray-200 p-4 bg-gray-50">
-                        {team.captain_confirmed ? (
-                          <>
-                            <div className="flex items-center justify-between mb-3">
-                              <h4 className="font-semibold text-gray-700 text-sm">Jugadores</h4>
-                              <div className="flex gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setRosterTeam({ id: team.id, name: team.name })}
-                                  className="flex items-center gap-1 px-3 py-1.5 border border-gray-300 bg-white text-gray-800 rounded-lg hover:border-emerald-600 text-xs font-bold"
-                                >
-                                  Nómina
-                                </button>
-                                <button
-                                  onClick={() => handleAddPlayer(team)}
-                                  className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-xs font-medium"
-                                >
-                                  <Plus className="h-3 w-3" />
-                                  Agregar
-                                </button>
-                                <button
-                                  onClick={() => handleInvitePlayer(team)}
-                                  className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-xs font-medium"
-                                >
-                                  <UserPlus className="h-3 w-3" />
-                                  Invitar
-                                </button>
-                              </div>
-                            </div>
-                            {!players[team.id] ? (
-                              <p className="text-sm text-gray-500 text-center py-4">Cargando jugadores…</p>
-                            ) : players[team.id].length === 0 ? (
-                              <p className="text-sm text-gray-500 text-center py-4">No hay jugadores en el equipo aún.</p>
-                            ) : (
-                              <div className="space-y-2">
-                                {players[team.id]?.map((player) => (
-                                  <div key={player.id} className="bg-white rounded-lg px-3 py-2 flex items-center gap-3">
-                                    <div className="w-8 h-8 bg-emerald-600 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                                      {player.number || '?'}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                      <p className="font-medium text-gray-900 text-sm truncate">{player.name}</p>
-                                      <p className="text-xs text-gray-500">{player.position || 'Sin posición'}</p>
-                                    </div>
-                                    <div className="flex gap-3 text-xs text-gray-600 flex-shrink-0">
-                                      <span title="Goles">⚽ {player.goals || 0}</span>
-                                      <span title="Asistencias">🅰 {player.assists || 0}</span>
-                                      {(player.yellow_cards || 0) > 0 && <span title="Amarillas">🟡 {player.yellow_cards}</span>}
-                                      {(player.red_cards || 0) > 0 && <span title="Rojas">🔴 {player.red_cards}</span>}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <div className="text-center py-4">
-                            <AlertCircle className="h-8 w-8 text-yellow-600 mx-auto mb-2" />
-                            <p className="text-sm text-gray-600">
-                              Confirma tu rol de capitán en la sección de invitaciones para poder gestionar el equipo.
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {teams.length < captainTotal && (
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {filteredBase.length > visibleBase.length && (
                 <div className="flex flex-col items-center gap-1">
-                  <button
-                    onClick={loadMoreCaptainTeams}
-                    disabled={loadingMoreCaptain}
-                    className="px-5 py-2.5 rounded-xl border-2 border-emerald-600 text-emerald-700 font-bold text-sm hover:bg-emerald-50 disabled:opacity-50"
-                  >
-                    {loadingMoreCaptain ? 'Cargando…' : 'Ver más equipos'}
+                  <button type="button" onClick={() => setBaseLimit((n) => n + BASE_PAGE)} className={btnOutline}>
+                    Ver más equipos
                   </button>
-                  <span className="text-xs text-gray-500">Mostrando {teams.length} de {captainTotal}</span>
+                  <span className="text-[13px] text-mg-muted">Mostrando {visibleBase.length} de {filteredBase.length}</span>
                 </div>
               )}
-
-              {/* Desafíos compactos */}
-              {challenges.length > 0 && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                  <h3 className="font-bold text-gray-900 mb-3 flex items-center gap-2 text-sm">
-                    <Send className="h-4 w-4 text-emerald-600" />
-                    Desafíos ({challenges.length})
-                  </h3>
-                  <div className="space-y-2">
-                    {challenges.map((challenge) => {
-                      const isChallenged = !!(challenge as any).i_am_challenged;
-                      return (
-                        <div key={challenge.id} className="bg-gray-50 rounded-lg p-3 flex items-center justify-between gap-3">
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-gray-900 text-sm truncate">
-                              {challenge.challenger_team?.name} vs {challenge.challenged_team?.name}
-                            </p>
-                            {challenge.message && <p className="text-xs text-gray-500 mt-0.5 truncate">{challenge.message}</p>}
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            {challenge.status === 'pending' && isChallenged ? (
-                              <>
-                                <button onClick={() => respondToChallenge(challenge.id, true)} className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-medium">Aceptar</button>
-                                <button onClick={() => respondToChallenge(challenge.id, false)} className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-medium">Rechazar</button>
-                              </>
-                            ) : (
-                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${challenge.status === 'accepted' ? 'bg-green-100 text-green-700' : challenge.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                                {challenge.status === 'accepted' ? 'Aceptado' : challenge.status === 'rejected' ? 'Rechazado' : 'Pendiente'}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Invitaciones enviadas compactas */}
-              {invitations.length > 0 && (
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                  <h3 className="font-bold text-gray-900 mb-3 flex items-center gap-2 text-sm">
-                    <UserPlus className="h-4 w-4 text-emerald-600" />
-                    Invitaciones Enviadas ({invitations.length})
-                  </h3>
-                  <div className="space-y-2">
-                    {invitations.map((invitation) => (
-                      <div key={invitation.id} className="bg-gray-50 rounded-lg p-3 flex items-center justify-between gap-3">
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-gray-900 text-sm truncate">
-                            {invitation.invited_user?.full_name} — {invitation.team?.name}
-                          </p>
-                          <p className="text-xs text-gray-500 mt-0.5">{new Date(invitation.created_at).toLocaleDateString()}</p>
-                        </div>
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium flex-shrink-0 ${invitation.status === 'accepted' ? 'bg-green-100 text-green-700' : invitation.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                          {invitation.status === 'accepted' ? 'Aceptada' : invitation.status === 'rejected' ? 'Rechazada' : 'Pendiente'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* === SOY JUGADOR === */}
-          {(memberBaseTeams.length > 0 || memberChampTeams.length > 0) && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <Users className="h-6 w-6 text-blue-600" />
-                <h2 className="text-2xl font-bold text-gray-900">
-                  Soy Jugador ({memberBaseTeams.length + memberChampTeams.length})
-                </h2>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {memberBaseTeams.map((m: any) => (
-                  <div key={m.id} className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex items-center gap-3">
-                    {m.base_teams?.logo_url ? (
-                      <img src={m.base_teams.logo_url} alt={m.base_teams?.name} className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
-                    ) : (
-                      <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <Users className="h-6 w-6 text-white" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-gray-900 truncate">{m.base_teams?.name}</p>
-                      <p className="text-sm text-gray-500 truncate">Capitán: {m.base_teams?.owner?.full_name || 'Desconocido'}</p>
-                      <span className="text-xs px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full font-medium">Equipo (fuera de campeonato)</span>
-                    </div>
-                    <a
-                      href={`/tesoreria?team=${m.base_team_id || m.base_teams?.id}`}
-                      className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-lg border border-gray-200 text-sm font-bold text-mg-pitch hover:bg-mg-pitch-tint flex-shrink-0"
-                    >
-                      <PiggyBank className="h-4 w-4" aria-hidden="true" /> {m.role === 'captain' ? 'Tesorería' : 'Mis cuotas'}
-                    </a>
-                  </div>
-                ))}
-                {memberChampTeams.map((team: any) => (
-                  <div key={team.id} className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex items-center gap-3">
-                    {team.logo_url ? (
-                      <img src={team.logo_url} alt={team.name} className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
-                    ) : (
-                      <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <Trophy className="h-6 w-6 text-white" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-gray-900 truncate">{team.name}</p>
-                      <p className="text-sm text-gray-500 truncate">{team.championship?.name}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-xs px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full font-medium">Campeonato</span>
-                        {team.captain?.full_name && <span className="text-xs text-gray-500">Cap: {team.captain.full_name}</span>}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            </section>
           )}
         </div>
 
