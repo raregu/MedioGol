@@ -11,6 +11,8 @@ import { ContactRequestsModal } from './ContactRequestsModal';
 import { useNewContactRequests } from '../hooks/useContactRequests';
 import { usePendingRosterRequests } from '../hooks/useRosterRequests';
 import { RosterRequestsModal } from './roster/RosterRequestsModal';
+import { usePendingPlayerClaims } from '../hooks/usePlayerClaims';
+import { PlayerClaimsModal } from './claim/PlayerClaimsModal';
 
 interface LayoutProps {
   children: ReactNode;
@@ -39,11 +41,15 @@ export const Layout = ({ children }: LayoutProps) => {
   // Altas y bajas que piden los capitanes con la nómina cerrada (organizadores)
   const { count: rosterRequests } = usePendingRosterRequests(profile?.role === 'admin_sistema' || profile?.role === 'admin_campeonato');
   const [showRosterRequests, setShowRosterRequests] = useState(false);
+  // Jugadores que piden unir su cuenta con su ficha (organizadores)
+  const { count: playerClaims } = usePendingPlayerClaims(profile?.role === 'admin_sistema' || profile?.role === 'admin_campeonato');
+  const [showPlayerClaims, setShowPlayerClaims] = useState(false);
   const [bellMenuOpen, setBellMenuOpen] = useState(false);
-  const bellCount = pendingNotifications + newContactRequests + rosterRequests;
+  const bellCount = pendingNotifications + newContactRequests + rosterRequests + playerClaims;
   const bellItems = [
     { key: 'contact', count: newContactRequests, label: 'Solicitudes de contacto', open: () => setShowContactRequests(true) },
     { key: 'roster', count: rosterRequests, label: 'Altas y bajas por aprobar', open: () => setShowRosterRequests(true) },
+    { key: 'claims', count: playerClaims, label: 'Jugadores que reclaman su ficha', open: () => setShowPlayerClaims(true) },
     { key: 'captain', count: pendingNotifications, label: 'Notificaciones de capitán', open: () => setShowNotifications(true) },
   ].filter((i) => i.count > 0);
   // Un solo tipo de aviso: se abre directo; varios: menú para elegir
@@ -434,6 +440,7 @@ export const Layout = ({ children }: LayoutProps) => {
       </footer>
 
       {showRosterRequests && <RosterRequestsModal onClose={() => setShowRosterRequests(false)} />}
+      {showPlayerClaims && <PlayerClaimsModal onClose={() => setShowPlayerClaims(false)} />}
       {showContactRequests && (
         <ContactRequestsModal
           onClose={() => setShowContactRequests(false)}
