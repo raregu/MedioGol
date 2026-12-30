@@ -17,7 +17,30 @@ const field = 'w-full min-h-[44px] px-3 border border-mg-line-strong rounded-mg-
  * En el perfil propio: unir la cuenta con la ficha que cargó el organizador (RUT + fecha de nacimiento).
  * Si la ficha no tiene fecha, la aprueba el organizador. La ficha funciona igual si nadie la reclama.
  */
-export const ClaimProfileCard = ({ onLinked }: { onLinked: () => void }) => {
+const DISMISS_DAYS = 30;
+const dismissKey = (uid: string) => `mg:claim-dismissed:${uid}`;
+const isDismissed = (uid?: string) => {
+  if (!uid) return false;
+  try {
+    const t = Number(localStorage.getItem(dismissKey(uid)) || 0);
+    return t > 0 && Date.now() - t < DISMISS_DAYS * 864e5;
+  } catch {
+    return false;
+  }
+};
+
+export const ClaimProfileCard = ({
+  onLinked,
+  variant = 'profile',
+  userId,
+}: {
+  onLinked: () => void;
+  /** 'home': en el inicio, con "Ahora no" y botón para ver los equipos al unirse */
+  variant?: 'profile' | 'home';
+  userId?: string;
+}) => {
+  const home = variant === 'home';
+  const [dismissed, setDismissed] = useState(() => home && isDismissed(userId));
   const [state, setState] = useState<ClaimState | null>(null);
   const [rut, setRut] = useState('');
   const [birth, setBirth] = useState('');
@@ -37,17 +60,33 @@ export const ClaimProfileCard = ({ onLinked }: { onLinked: () => void }) => {
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (!dismissed) load();
+  }, [load, dismissed]);
+
+  const dismiss = () => {
+    try {
+      if (userId) localStorage.setItem(dismissKey(userId), String(Date.now()));
+    } catch {
+      /* sin almacenamiento: solo se oculta ahora */
+    }
+    setDismissed(true);
+  };
 
   if (linkedName)
     return (
-      <section role="status" className="bg-mg-pitch-tint rounded-mg-lg p-5 font-sans text-mg-pitch-deep flex items-start gap-3">
-        <CheckCircle2 className="h-5 w-5 mt-0.5 flex-shrink-0" aria-hidden="true" />
-        <p className="font-extrabold">¡Listo! Tu cuenta quedó unida a la ficha de {linkedName}. Ya ves tus goles, tarjetas y equipos.</p>
+      <section role="status" className="bg-mg-pitch-tint rounded-mg-lg p-5 font-sans text-mg-pitch-deep space-y-3">
+        <p className="font-extrabold flex items-start gap-3">
+          <CheckCircle2 className="h-5 w-5 mt-0.5 flex-shrink-0" aria-hidden="true" />
+          ¡Listo! Tu cuenta quedó unida a la ficha de {linkedName}. Ya ves tus goles, tarjetas y equipos.
+        </p>
+        {home && (
+          <button type="button" onClick={onLinked} className={`${btn} bg-mg-pitch text-mg-on-pitch`}>
+            Ver mis equipos
+          </button>
+        )}
       </section>
     );
-  if (!state) return null;
+  if (dismissed || !state) return null;
   // Ya unida (la cuenta tiene RUT) y sin solicitudes abiertas: nada que mostrar
   if (state.has_rut && !state.request) return null;
 
@@ -75,7 +114,7 @@ export const ClaimProfileCard = ({ onLinked }: { onLinked: () => void }) => {
     const r = data as Result;
     if (r.status === 'linked') {
       setLinkedName(r.name || 'tu ficha');
-      onLinked();
+      if (!home) onLinked();
     } else if (r.status === 'pending') {
       setMessage({ tone: 'warn', text: `Encontramos la ficha de ${r.name}. El organizador de tu liga la confirmará.` });
       load();
@@ -89,17 +128,22 @@ export const ClaimProfileCard = ({ onLinked }: { onLinked: () => void }) => {
   const tone = message?.tone === 'ok' ? 'bg-mg-pitch-tint text-mg-pitch-deep' : message?.tone === 'warn' ? 'bg-amber-50 text-amber-900' : 'bg-mg-danger-tint text-mg-ink';
 
   return (
-    <section aria-labelledby="claim-title" className="bg-mg-surface border border-mg-line rounded-mg-lg p-5 space-y-3 font-sans text-mg-ink">
+    <section
+      aria-labelledby="claim-title"
+      className={`rounded-mg-lg p-5 space-y-3 font-sans text-mg-ink ${home ? 'bg-mg-surface border-2 border-mg-pitch shadow-mg-card' : 'bg-mg-surface border border-mg-line'}`}
+    >
       <div className="flex items-start gap-3">
         {pending ? <Clock className="h-5 w-5 text-amber-700 mt-0.5" aria-hidden="true" /> : <Link2 className="h-5 w-5 text-mg-pitch-deep mt-0.5" aria-hidden="true" />}
         <div>
-          <h2 id="claim-title" className="font-extrabold text-lg">
+          <h2 id="claim-title" className={`font-extrabold ${home ? 'text-xl' : 'text-lg'}`}>
             {pending ? 'Tu ficha está en revisión' : '¿Ya juegas en una liga de MedioGol?'}
           </h2>
           <p className="text-sm text-mg-muted">
             {pending
               ? `Pediste unir tu cuenta con la ficha de ${state.request?.name || 'jugador'}. El organizador de tu liga la confirmará.`
-              : 'Une tu cuenta con tu ficha para ver tus goles, tarjetas y sanciones.'}
+              : home
+                ? 'Si tu liga ya te inscribió, escribe tu RUT y tu fecha de nacimiento. Así ves tus equipos, goles y tarjetas.'
+                : 'Une tu cuenta con tu ficha para ver tus goles, tarjetas y sanciones.'}
           </p>
         </div>
       </div>
@@ -168,6 +212,11 @@ export const ClaimProfileCard = ({ onLinked }: { onLinked: () => void }) => {
         {message?.text || ''}
       </p>
       {!pending && <p className="text-xs text-mg-muted">Tu RUT no se muestra a nadie. Solo lo usamos para encontrar tu ficha.</p>}
+      {home && !pending && (
+        <button type="button" onClick={dismiss} className="min-h-[44px] text-sm font-bold text-mg-muted underline underline-offset-4">
+          Ahora no, no juego en una liga
+        </button>
+      )}
     </section>
   );
 };
