@@ -53,7 +53,7 @@ export const MobileTabBar = ({ profile, menuOpen, onToggleMenu, pendingInvitatio
   return (
     <nav
       aria-label="Navegación principal"
-      className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-mg-surface border-t border-mg-line pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-mg-surface border-t border-mg-line pb-[env(safe-area-inset-bottom)]"
     >
       <ul className="flex">
         {items.map(({ href, label, icon: Icon, badge, match }) => {
