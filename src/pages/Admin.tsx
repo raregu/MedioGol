@@ -12,7 +12,8 @@ import { PlanStatusCard } from '../components/plan/PlanStatusCard';
 import { OrganizerPlansPanel } from '../components/plan/OrganizerPlansPanel';
 import { Championship, Team, Match, Sanction, Profile } from '../types/database';
 import { Trophy, Users, AlertCircle, Plus, UserCog, CreditCard as Edit, MapPin, Trash2, Phone, Image, Eye, Wallet, Flag, Compass, Crown, FileSpreadsheet } from 'lucide-react';
-import { RosterImportModal } from '../components/RosterImportModal';
+import { TeamRosterModal } from '../components/roster/TeamRosterModal';
+import { RosterCloseControl } from '../components/roster/RosterCloseControl';
 import { CreateChampionshipModal } from '../components/admin/CreateChampionshipModal';
 import { EditChampionshipModal } from '../components/admin/EditChampionshipModal';
 import { CreateTeamModal } from '../components/CreateTeamModal';
@@ -1064,6 +1065,12 @@ export const Admin = () => {
 
                   {activeTab === 'teams' && (
                     <div className="space-y-4">
+                      {(() => {
+                        const champ = championships.find((c) => c.id === selectedChampionship);
+                        return champ ? (
+                          <RosterCloseControl championshipId={champ.id} closesAt={champ.roster_closes_at} onChanged={fetchChampionships} />
+                        ) : null;
+                      })()}
                       <div className="flex items-center justify-between">
                         <h2 className="text-xl font-bold text-gray-900">Equipos ({teams.length})</h2>
                         <button
@@ -1122,7 +1129,7 @@ export const Admin = () => {
                                 className="mb-3 inline-flex items-center gap-2 min-h-[40px] px-3 rounded-lg border border-gray-300 bg-white text-gray-800 hover:border-emerald-600 text-sm font-bold"
                               >
                                 <FileSpreadsheet className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                                Cargar nómina (Excel)
+                                Nómina
                               </button>
 
                               <div className="space-y-2 mb-3">
@@ -1454,7 +1461,7 @@ export const Admin = () => {
         )}
 
         {rosterTeam && (
-          <RosterImportModal teamId={rosterTeam.id} teamName={rosterTeam.name} onClose={() => setRosterTeam(null)} />
+          <TeamRosterModal teamId={rosterTeam.id} teamName={rosterTeam.name} onClose={() => setRosterTeam(null)} />
         )}
         {editingTeam && (
           <EditTeamModal

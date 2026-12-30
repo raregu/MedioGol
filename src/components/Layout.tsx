@@ -9,6 +9,8 @@ import { MobileTabBar } from './MobileTabBar';
 import { CaptainNotificationsModal } from './CaptainNotificationsModal';
 import { ContactRequestsModal } from './ContactRequestsModal';
 import { useNewContactRequests } from '../hooks/useContactRequests';
+import { usePendingRosterRequests } from '../hooks/useRosterRequests';
+import { RosterRequestsModal } from './roster/RosterRequestsModal';
 
 interface LayoutProps {
   children: ReactNode;
@@ -34,8 +36,40 @@ export const Layout = ({ children }: LayoutProps) => {
   // Campanita: solicitudes de contacto desde /planes (solo admin del sistema) + notificaciones de capitán
   const { count: newContactRequests, reload: reloadContactRequests } = useNewContactRequests(profile?.role === 'admin_sistema');
   const [showContactRequests, setShowContactRequests] = useState(false);
-  const bellCount = pendingNotifications + newContactRequests;
-  const openBell = () => (newContactRequests > 0 ? setShowContactRequests(true) : setShowNotifications(true));
+  // Altas y bajas que piden los capitanes con la nómina cerrada (organizadores)
+  const { count: rosterRequests } = usePendingRosterRequests(profile?.role === 'admin_sistema' || profile?.role === 'admin_campeonato');
+  const [showRosterRequests, setShowRosterRequests] = useState(false);
+  const [bellMenuOpen, setBellMenuOpen] = useState(false);
+  const bellCount = pendingNotifications + newContactRequests + rosterRequests;
+  const bellItems = [
+    { key: 'contact', count: newContactRequests, label: 'Solicitudes de contacto', open: () => setShowContactRequests(true) },
+    { key: 'roster', count: rosterRequests, label: 'Altas y bajas por aprobar', open: () => setShowRosterRequests(true) },
+    { key: 'captain', count: pendingNotifications, label: 'Notificaciones de capitán', open: () => setShowNotifications(true) },
+  ].filter((i) => i.count > 0);
+  // Un solo tipo de aviso: se abre directo; varios: menú para elegir
+  const openBell = () => {
+    if (bellItems.length === 1) bellItems[0].open();
+    else setBellMenuOpen((o) => !o);
+  };
+  const bellMenu = bellMenuOpen && bellItems.length > 1 && (
+    <div role="menu" aria-label="Notificaciones" className="absolute right-0 top-full mt-2 w-72 bg-mg-surface border border-mg-line rounded-mg-md shadow-mg-card z-50 py-1 font-sans text-mg-ink">
+      {bellItems.map((i) => (
+        <button
+          key={i.key}
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            setBellMenuOpen(false);
+            i.open();
+          }}
+          className="w-full flex items-center justify-between gap-3 min-h-[44px] px-4 text-left text-sm font-bold hover:bg-mg-surface-2"
+        >
+          {i.label}
+          <span className="bg-red-500 text-white text-xs font-bold rounded-full min-w-5 h-5 px-1.5 inline-flex items-center justify-center">{i.count}</span>
+        </button>
+      ))}
+    </div>
+  );
   // Invitación a pedir acceso de organizador: visitantes y usuarios sin rol de administración
   const showOrganize = !profile || profile.role === 'usuario' || profile.role === 'capitan';
 
@@ -192,8 +226,11 @@ export const Layout = ({ children }: LayoutProps) => {
                     </button>
                   )}
                   {bellCount > 0 && (
+                    <div className="relative">
                     <button
                       onClick={openBell}
+                      aria-haspopup={bellItems.length > 1 ? 'menu' : undefined}
+                      aria-expanded={bellItems.length > 1 ? bellMenuOpen : undefined}
                       className="relative p-2.5 text-mg-ink hover:text-mg-pitch rounded-mg-md transition-colors"
                       title="Notificaciones"
                       aria-label={`Notificaciones: ${bellCount} sin ver`}
@@ -203,6 +240,8 @@ export const Layout = ({ children }: LayoutProps) => {
                         {bellCount > 99 ? '99+' : bellCount}
                       </span>
                     </button>
+                    {bellMenu}
+                    </div>
                   )}
                   <a href={`/player/${profile.id}`} className="text-right hover:bg-mg-surface-2 px-3 py-2 rounded-mg-md transition-colors">
                     <p className="text-sm font-bold text-gray-900">{profile.full_name}</p>
@@ -230,8 +269,11 @@ export const Layout = ({ children }: LayoutProps) => {
 
             <div className="md:hidden flex items-center gap-1">
               {profile && bellCount > 0 && (
+                <div className="relative">
                 <button
                   onClick={openBell}
+                  aria-haspopup={bellItems.length > 1 ? 'menu' : undefined}
+                  aria-expanded={bellItems.length > 1 ? bellMenuOpen : undefined}
                   className="relative h-10 w-10 inline-flex items-center justify-center text-mg-ink rounded-full mg-press"
                   aria-label={`Notificaciones: ${bellCount} sin ver`}
                 >
@@ -240,6 +282,8 @@ export const Layout = ({ children }: LayoutProps) => {
                     {bellCount > 99 ? '99+' : bellCount}
                   </span>
                 </button>
+                {bellMenu}
+                </div>
               )}
               {canUseAssistant && (
                 <button
@@ -389,6 +433,7 @@ export const Layout = ({ children }: LayoutProps) => {
         </div>
       </footer>
 
+      {showRosterRequests && <RosterRequestsModal onClose={() => setShowRosterRequests(false)} />}
       {showContactRequests && (
         <ContactRequestsModal
           onClose={() => setShowContactRequests(false)}

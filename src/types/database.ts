@@ -112,6 +112,8 @@ export interface ValidationLog {
 
 export interface Championship {
   id: string;
+  /** Desde esta fecha la nómina queda cerrada; null = abierta (migración 20261231180000) */
+  roster_closes_at?: string | null;
   /** Suma en la tabla general de la liga (migración 20261231160000) */
   in_general_table?: boolean;
   /** Temporada (migración 20261229120000), por ejemplo '2026' */
