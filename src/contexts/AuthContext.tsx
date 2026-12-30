@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, ReactNode } fro
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types/database';
-import { HomeMode, saveHomePreference, takePendingHome } from '../utils/homePreference';
+import { HomeMode, applyHome, setPickedLeague, takePendingHome } from '../utils/homePreference';
 
 interface AuthContextType {
   user: User | null;
@@ -14,7 +14,7 @@ interface AuthContextType {
     email: string,
     password: string,
     fullName: string,
-    options?: { organizer?: boolean; homeLeagueId?: string; homeMode?: HomeMode }
+    options?: { organizer?: boolean; homeLeagueId?: string; homeMode?: HomeMode; homeLeagueIds?: string[] }
   ) => Promise<Session | null>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -116,10 +116,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     const meta = user.user_metadata ?? {};
     const pending =
       takePendingHome() ??
-      (meta.home_league_id ? { leagueId: String(meta.home_league_id), mode: meta.home_mode === 'all' ? ('all' as const) : ('league' as const) } : null);
+      (meta.home_league_id
+        ? {
+            leagueId: String(meta.home_league_id),
+            mode: meta.home_mode === 'all' ? ('all' as const) : meta.home_mode === 'choose' ? ('choose' as const) : ('league' as const),
+            leagueIds: Array.isArray(meta.home_league_ids) ? (meta.home_league_ids as unknown[]).map(String).slice(0, 10) : undefined,
+          }
+        : null);
     if (!pending) return;
     homeApplied.current = true;
-    saveHomePreference(pending.leagueId, pending.mode).then(async ({ error }) => {
+    applyHome(pending).then(async ({ error }) => {
       if (error) return console.error('set_home_preference', error);
       setProfile(await fetchProfile(user.id));
     });
@@ -138,7 +144,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     email: string,
     password: string,
     fullName: string,
-    options?: { organizer?: boolean; homeLeagueId?: string; homeMode?: HomeMode }
+    options?: { organizer?: boolean; homeLeagueId?: string; homeMode?: HomeMode; homeLeagueIds?: string[] }
   ) => {
     const organizer = !!options?.organizer;
     const { data, error } = await supabase.auth.signUp({
@@ -150,6 +156,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           organizer_signup: organizer,
           // Registro guiado: liga elegida, se aplica al primer ingreso si hay que confirmar el correo
           ...(options?.homeLeagueId ? { home_league_id: options.homeLeagueId, home_mode: options.homeMode ?? 'league' } : {}),
+          ...(options?.homeLeagueIds && options.homeLeagueIds.length > 1 ? { home_league_ids: options.homeLeagueIds.slice(0, 10) } : {}),
         },
       },
     });
@@ -191,6 +198,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    // La próxima vez que entre vuelve a elegir liga
+    setPickedLeague(null);
     setProfile(null);
   };
 

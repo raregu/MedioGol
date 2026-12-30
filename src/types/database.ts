@@ -77,7 +77,9 @@ export interface Profile {
   home_view?: 'following' | 'all' | null;
   /** Registro guiado (migración 20261228120000): liga de inicio y si entra directo a ella */
   home_league_id?: string | null;
-  home_mode?: 'league' | 'all' | null;
+  home_mode?: 'league' | 'all' | 'choose' | null;
+  /** Ligas elegidas en el registro (migración 20261231200000); con dos o más, home_mode = 'choose' */
+  home_league_ids?: string[] | null;
   onboarded_at?: string | null;
 }
 

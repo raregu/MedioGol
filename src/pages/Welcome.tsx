@@ -3,12 +3,12 @@ import { AlertCircle, ArrowLeft, Check, Compass, Loader2, Search, Target } from 
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Crest } from '../components/home/MyTeamHub';
-import { HomeMode, savePendingHome, saveHomePreference, homeDestination, takePendingHome } from '../utils/homePreference';
+import { HomeMode, applyHome, savePendingHome, saveHomeLeagues, saveHomePreference, homeDestination, takePendingHome } from '../utils/homePreference';
 
 /**
  * Registro guiado (/bienvenida y /register): una pregunta por pantalla.
- *   1. ¿Qué liga te interesa?
- *   2. ¿Solo esta liga o también otras?
+ *   1. ¿En qué ligas juegas o cuáles quieres seguir? (puede marcar varias)
+ *   2. Con una sola liga: ¿Solo esta liga o también otras? Con varias se salta: al entrar elige a cuál ir.
  *   3. Crear cuenta (solo si aún no tiene sesión)
  * Con sesión sirve también para cambiar de liga (?cambiar=1) y para preguntar una vez a quienes ya
  * tenían cuenta. La elección se guarda en el perfil (set_home_preference) y sigue las series de la liga.
@@ -34,8 +34,15 @@ export const Welcome = () => {
   const [step, setStep] = useState(0);
   const [leagues, setLeagues] = useState<LeagueOption[] | null>(null);
   const [query, setQuery] = useState('');
-  const [leagueId, setLeagueId] = useState<string | null>(params.current.get('liga'));
-  const [mode, setMode] = useState<HomeMode>('league');
+  const [leagueIds, setLeagueIds] = useState<string[]>(() => {
+    const l = params.current.get('liga');
+    return l ? [l] : [];
+  });
+  const leagueId = leagueIds[0] ?? null;
+  const multi = leagueIds.length > 1;
+  const [mode, setMode] = useState<Exclude<HomeMode, 'choose'>>('league');
+  // Ligas ya vistas (para mostrar las elegidas aunque la búsqueda cambie)
+  const [known, setKnown] = useState<Record<string, LeagueOption>>({});
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -45,13 +52,21 @@ export const Welcome = () => {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const signedIn = !!user;
-  const totalSteps = signedIn ? 2 : 3;
+  // Con varias ligas no hay paso 2 (solo esta / también otras)
+  const totalSteps = multi ? (signedIn ? 1 : 2) : signedIn ? 2 : 3;
+  const shownStep = multi && step === 2 ? 1 : step;
+
+  const toggleLeague = (id: string) =>
+    setLeagueIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 10 ? prev : [...prev, id]));
 
   // Con sesión y cambiando de liga: parte con lo que ya tenía elegido
   useEffect(() => {
     if (!profile) return;
-    if (!params.current.get('liga') && profile.home_league_id) setLeagueId(profile.home_league_id);
-    if (profile.home_mode) setMode(profile.home_mode);
+    if (!params.current.get('liga')) {
+      if (profile.home_league_ids?.length) setLeagueIds(profile.home_league_ids.slice(0, 10));
+      else if (profile.home_league_id) setLeagueIds([profile.home_league_id]);
+    }
+    if (profile.home_mode === 'league' || profile.home_mode === 'all') setMode(profile.home_mode);
   }, [profile]);
 
   // Ligas activas (búsqueda en el servidor con una pequeña espera al escribir)
@@ -66,7 +81,9 @@ export const Welcome = () => {
             setError('No pudimos cargar las ligas. Revisa tu conexión e intenta de nuevo.');
             return;
           }
-          setLeagues((data as LeagueOption[]) ?? []);
+          const list = (data as LeagueOption[]) ?? [];
+          setLeagues(list);
+          setKnown((prev) => ({ ...prev, ...Object.fromEntries(list.map((l) => [l.id, l])) }));
         });
       },
       query ? 250 : 0
@@ -77,11 +94,8 @@ export const Welcome = () => {
     };
   }, [query]);
 
-  const [chosen, setChosen] = useState<LeagueOption | null>(null);
-  useEffect(() => {
-    const found = leagues?.find((l) => l.id === leagueId);
-    if (found) setChosen(found);
-  }, [leagues, leagueId]);
+  const chosen = leagueId ? known[leagueId] ?? null : null;
+  const chosenList = leagueIds.map((id) => known[id]).filter((l): l is LeagueOption => !!l);
 
   // Viene de "Crear cuenta gratis" en una liga (?liga=…&paso=2): la liga ya está elegida, parte en el paso 2
   const jumped = useRef(false);
@@ -100,13 +114,13 @@ export const Welcome = () => {
     if (!leagueId) return;
     setBusy(true);
     setError('');
-    const { error: err } = await saveHomePreference(leagueId, mode);
+    const { error: err } = multi ? await saveHomeLeagues(leagueIds) : await saveHomePreference(leagueId, mode);
     setBusy(false);
     if (err) {
       setError('No pudimos guardar tu elección. Intenta de nuevo.');
       return;
     }
-    window.location.href = homeDestination(leagueId, mode, true);
+    window.location.href = homeDestination(leagueId, multi ? 'choose' : mode, true);
   };
 
   const skip = async () => {
@@ -125,13 +139,18 @@ export const Welcome = () => {
     }
     setBusy(true);
     // Si la cuenta necesita confirmar el correo, la elección queda guardada y se aplica al entrar
-    savePendingHome(leagueId, mode);
+    const homeMode: HomeMode = multi ? 'choose' : mode;
+    savePendingHome(leagueId, homeMode, multi ? leagueIds : undefined);
     try {
-      const session = await signUp(email.trim(), password, fullName.trim(), { homeLeagueId: leagueId, homeMode: mode });
+      const session = await signUp(email.trim(), password, fullName.trim(), {
+        homeLeagueId: leagueId,
+        homeMode,
+        homeLeagueIds: multi ? leagueIds : undefined,
+      });
       if (session) {
         takePendingHome();
-        await saveHomePreference(leagueId, mode);
-        window.location.href = homeDestination(leagueId, mode, true);
+        await applyHome({ leagueId, mode: homeMode, leagueIds: multi ? leagueIds : undefined });
+        window.location.href = homeDestination(leagueId, homeMode, true);
         return;
       }
       setSent(true);
@@ -153,15 +172,16 @@ export const Welcome = () => {
       <div className="min-h-[100dvh] flex flex-col justify-center px-6 max-w-xl mx-auto text-mg-ink" role="status">
         <h1 className="font-display font-black text-[36px] leading-none">Revisa tu correo</h1>
         <p className="text-[16px] text-mg-muted mt-3 leading-relaxed">
-          Te enviamos un enlace a <b className="text-mg-ink">{email}</b> para activar tu cuenta. Cuando entres te llevamos directo a {chosen?.name ?? 'tu liga'}.
+          Te enviamos un enlace a <b className="text-mg-ink">{email}</b> para activar tu cuenta. {multi ? 'Cuando entres eliges a cuál de tus ligas ir.' : `Cuando entres te llevamos directo a ${chosen?.name ?? 'tu liga'}.`}
         </p>
         <p className="text-[14px] text-mg-muted mt-4">¿No llega? Revisa la carpeta de spam o promociones.</p>
       </div>
     );
   }
 
-  const progress = ((step + 1) / totalSteps) * 100;
-  const back = () => (step > 0 ? setStep(step - 1) : window.history.length > 1 ? window.history.back() : (window.location.href = '/'));
+  const progress = ((shownStep + 1) / totalSteps) * 100;
+  const back = () =>
+    step > 0 ? setStep(multi && step === 2 ? 0 : step - 1) : window.history.length > 1 ? window.history.back() : (window.location.href = '/');
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-mg-surface text-mg-ink">
@@ -174,13 +194,13 @@ export const Welcome = () => {
           role="progressbar"
           aria-valuemin={1}
           aria-valuemax={totalSteps}
-          aria-valuenow={step + 1}
+          aria-valuenow={shownStep + 1}
           aria-label="Avance"
         >
           <div className="h-full rounded-full bg-mg-pitch transition-[width] duration-300 ease-out" style={{ width: `${progress}%` }} />
         </div>
         <span className="text-[13px] font-semibold text-mg-muted tabular-nums">
-          {step + 1} de {totalSteps}
+          {shownStep + 1} de {totalSteps}
         </span>
       </header>
 
@@ -194,10 +214,12 @@ export const Welcome = () => {
         {step === 0 && (
           <>
             <h1 ref={headingRef} tabIndex={-1} className="font-display font-black text-[36px] leading-none mt-2 outline-none">
-              {changing ? '¿A qué liga te cambias?' : '¿Qué liga te interesa?'}
+              {changing ? '¿Cuáles son tus ligas ahora?' : '¿En qué ligas juegas o cuáles quieres seguir?'}
             </h1>
             <p className="text-[16px] text-mg-muted mt-2 mb-5">
-              {changing ? 'Elige la liga que vas a seguir ahora. Tus equipos y lo que ya sigues no se pierden.' : 'Elige la liga que quieres seguir. Después puedes sumar otras.'}
+              {changing
+                ? 'Marca una o más. Tus equipos y lo que ya sigues no se pierden.'
+                : 'Puedes marcar más de una. Si eliges varias, al entrar te preguntamos a cuál ir.'}
             </p>
             <label className="relative block mb-4">
               <span className="sr-only">Buscar liga</span>
@@ -223,16 +245,16 @@ export const Welcome = () => {
                 No encontramos ligas con ese nombre. Prueba con la comuna o con otra palabra.
               </p>
             ) : (
-              <ul role="radiogroup" aria-label="Ligas" className="space-y-2.5 pb-4">
+              <ul aria-label="Ligas" className="space-y-2.5 pb-4">
                 {filtered.map((l) => {
-                  const on = l.id === leagueId;
+                  const on = leagueIds.includes(l.id);
                   return (
                     <li key={l.id}>
                       <button
                         type="button"
-                        role="radio"
+                        role="checkbox"
                         aria-checked={on}
-                        onClick={() => setLeagueId(l.id)}
+                        onClick={() => toggleLeague(l.id)}
                         className={`mg-press w-full flex items-center gap-3.5 text-left rounded-[14px] border-[1.5px] p-3.5 ${
                           on ? 'border-mg-pitch bg-mg-pitch-tint shadow-[inset_0_0_0_1px_var(--mg-pitch)]' : 'border-mg-line bg-mg-surface'
                         }`}
@@ -245,7 +267,7 @@ export const Welcome = () => {
                           </span>
                         </span>
                         <span
-                          className={`h-6 w-6 flex-none rounded-full border-[1.5px] grid place-items-center ${on ? 'bg-mg-pitch border-mg-pitch text-white' : 'border-mg-line-strong'}`}
+                          className={`h-6 w-6 flex-none rounded-md border-[1.5px] grid place-items-center ${on ? 'bg-mg-pitch border-mg-pitch text-white' : 'border-mg-line-strong'}`}
                           aria-hidden="true"
                         >
                           {on && <Check className="h-4 w-4" />}
@@ -313,7 +335,9 @@ export const Welcome = () => {
             <h1 ref={headingRef} tabIndex={-1} className="font-display font-black text-[36px] leading-none mt-2 outline-none">
               Crea tu cuenta
             </h1>
-            <p className="text-[16px] text-mg-muted mt-2 mb-4">Último paso. Te llevamos a {chosen.name}.</p>
+            <p className="text-[16px] text-mg-muted mt-2 mb-4">
+              {multi ? `Último paso. Sigues ${chosenList.map((l) => l.name).join(' y ')}.` : `Último paso. Te llevamos a ${chosen.name}.`}
+            </p>
             <label htmlFor="w-name" className="text-[14px] font-semibold mt-2 mb-1.5">Tu nombre</label>
             <input id="w-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" className={field} />
             <label htmlFor="w-email" className="text-[14px] font-semibold mt-4 mb-1.5">Correo</label>
@@ -349,11 +373,12 @@ export const Welcome = () => {
         {step === 0 && (
           <button
             type="button"
-            disabled={!leagueId || !chosen}
-            onClick={() => setStep(1)}
-            className="mg-press w-full h-[54px] rounded-[14px] bg-mg-pitch text-white text-[17px] font-bold disabled:bg-mg-line disabled:text-mg-muted"
+            disabled={!leagueId || !chosen || busy}
+            onClick={() => (multi ? (signedIn ? finish() : setStep(2)) : setStep(1))}
+            className="mg-press w-full h-[54px] rounded-[14px] bg-mg-pitch text-white text-[17px] font-bold inline-flex items-center justify-center gap-2 disabled:bg-mg-line disabled:text-mg-muted"
           >
-            Continuar
+            {busy && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+            {multi ? (signedIn ? `Listo, seguir ${leagueIds.length} ligas` : `Continuar con ${leagueIds.length} ligas`) : 'Continuar'}
           </button>
         )}
         {step === 1 && (
