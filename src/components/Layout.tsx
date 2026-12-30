@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { Trophy, Search, Users, BarChart3, MessageSquare, LogOut, Menu, X, Bell, Shield, Layers, Flag, Sparkles, CalendarClock } from 'lucide-react';
+import { Trophy, Search, Users, BarChart3, MessageSquare, LogOut, Menu, X, Bell, Shield, Layers, Flag, Sparkles, CalendarClock, Tag } from 'lucide-react';
 import { useMyPlayGroups } from '../hooks/usePlayGroups';
 import { usePendingOrganizerRequests } from '../hooks/useOrganizerRequests';
 import { AdminAssistant } from './AdminAssistant';
@@ -216,6 +216,17 @@ export const Layout = ({ children }: LayoutProps) => {
                   Organiza tu liga
                 </a>
               )}
+              {(!profile || profile.role === 'admin_campeonato') && (
+                <a
+                  href="/planes"
+                  className={`px-3 py-2 rounded-mg-md transition-colors font-bold flex items-center gap-2 whitespace-nowrap ${
+                    window.location.pathname === '/planes' ? 'bg-mg-pitch-tint text-mg-pitch-deep' : 'text-mg-ink hover:bg-mg-pitch-tint'
+                  }`}
+                >
+                  <Tag className="h-5 w-5 hidden 2xl:block" aria-hidden="true" />
+                  Planes
+                </a>
+              )}
             </div>
 
             <div className="hidden md:flex items-center space-x-3">
@@ -338,6 +349,12 @@ export const Layout = ({ children }: LayoutProps) => {
                   <a href="/organizar" className="text-mg-pitch-deep font-bold py-2 flex items-center gap-2">
                     <Flag className="h-5 w-5" aria-hidden="true" />
                     Organiza tu liga
+                  </a>
+                )}
+                {profile?.role !== 'admin_sistema' && (
+                  <a href="/planes" className="text-mg-ink font-bold py-2 flex items-center gap-2">
+                    <Tag className="h-5 w-5" aria-hidden="true" />
+                    Planes
                   </a>
                 )}
                 {profile && (
